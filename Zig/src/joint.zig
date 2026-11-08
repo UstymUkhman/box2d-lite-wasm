@@ -49,7 +49,7 @@ pub const Joint = struct
         this.impulse.set(0.0, 0.0);
     }
 
-    pub fn preStep(this: *Joint, inv_dt: f32) void
+    pub fn pre_step(this: *Joint, inv_dt: f32) void
     {
         var rot1 = Mat4 {};
         rot1.fromAngle(this.body1.rotation);
@@ -111,7 +111,7 @@ pub const Joint = struct
         }
     }
 
-    pub fn applyImpulse(this: *Joint) void
+    pub fn apply_impulse(this: *Joint) void
     {
         var dv = floatCrossVec2(this.body2.angular_velocity, &this.r2);
         dv.addAssign(&this.body2.velocity);

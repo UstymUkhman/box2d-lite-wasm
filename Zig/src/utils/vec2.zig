@@ -43,9 +43,9 @@ pub const Vec2 = struct
         this.x *= multiplicand.x; this.y *= multiplicand.y;
     }
 
-    pub fn abs(this: *Vec2) void
+    pub fn abs(this: *Vec2) Vec2
     {
-        this.x = @abs(this.x); this.y = @abs(this.y);
+        return Vec2 { .x = @abs(this.x), .y = @abs(this.y) };
     }
 
     pub fn neg(this: *Vec2) Vec2
