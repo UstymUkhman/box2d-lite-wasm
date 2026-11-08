@@ -1,8 +1,9 @@
 const vec = @import("./root.zig").vec;
 const Body = @import("body.zig").Body;
+const clamp = @import("std").math.clamp;
 const World = @import("world.zig").World;
+const Edge = @import("collide.zig").Edge;
 const collide = @import("collide.zig").collide;
-const clamp = @import("./utils/math.zig").clamp;
 
 const floatCrossVec2 = vec.floatCrossVec2;
 const vec2CrossFloat = vec.vec2CrossFloat;
@@ -11,16 +12,16 @@ const vec2MulFloat = vec.vec2MulFloat;
 const Vec2 = vec.Vec2;
 const dot = vec.dot;
 
-const FeaturePair = union
+pub const FeaturePair = union
 {
     value: i32,
 
     e: struct
     {
-         in_edge1: i8,
-        out_edge1: i8,
-         in_edge2: i8,
-        out_edge2: i8
+         in_edge_1: Edge,
+        out_edge_1: Edge,
+         in_edge_2: Edge,
+        out_edge_2: Edge
     }
 };
 
