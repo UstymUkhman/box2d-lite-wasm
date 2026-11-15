@@ -15,24 +15,51 @@ const Axis = enum
     face_b_y
 };
 
-pub const Edge = ?enum(u3)
+pub const Edge = enum(u8)
 {
-    edge_1 = 1,
+    none = 0,
+    edge_1,
     edge_2,
     edge_3,
     edge_4
 };
 
+const no_edges = FeaturePair
+{
+    .e = .{
+         .in_edge_1 = .none,
+        .out_edge_1 = .none,
+         .in_edge_2 = .none,
+        .out_edge_2 = .none
+    }
+};
+
 const ClipVertex = struct
 {
     v: Vec2,
-    fp: FeaturePair = FeaturePair { .value = 0 }
+    fp: FeaturePair = no_edges
 };
 
 fn flip(fp: *FeaturePair) void
 {
-    std.mem.swap(u8, &fp.e.in_edge_1, &fp.e.in_edge_2);
-    std.mem.swap(u8, &fp.e.out_edge_1, &fp.e.out_edge_2);
+    std.mem.swap(Edge, &fp.e.in_edge_1, &fp.e.in_edge_2);
+    std.mem.swap(Edge, &fp.e.out_edge_1, &fp.e.out_edge_2);
+}
+
+inline fn absVec2(vec: *const Vec2) Vec2
+{
+    return Vec2 { .x = @abs(vec.x), .y = @abs(vec.y) };
+}
+
+inline fn absMat4(mat: *const Mat4) Mat4
+{
+    var mat4 = Mat4 {};
+
+    const col1 = absVec2(&mat.col1);
+    const col2 = absVec2(&mat.col2);
+
+    mat4.fromVectors(&col1, &col2);
+    return mat4;
 }
 
 fn clip_segment_to_line(v_out: *[2]ClipVertex, v_in: *[2]ClipVertex, normal: *const Vec2, offset: f32, clip_edge: Edge) usize
@@ -64,13 +91,13 @@ fn clip_segment_to_line(v_out: *[2]ClipVertex, v_in: *[2]ClipVertex, normal: *co
         {
             v_out[num_out].fp = v_in[0].fp;
             v_out[num_out].fp.e.in_edge_1 = clip_edge;
-			v_out[num_out].fp.e.in_edge_2 = null;
+			v_out[num_out].fp.e.in_edge_2 = .none;
         }
         else
         {
             v_out[num_out].fp = v_in[1].fp;
             v_out[num_out].fp.e.out_edge_1 = clip_edge;
-            v_out[num_out].fp.e.out_edge_2 = null;
+            v_out[num_out].fp.e.out_edge_2 = .none;
         }
 
         num_out += 1;
@@ -91,22 +118,22 @@ fn compute_incident_edge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, ro
         if (0 < std.math.sign(n.x))
         {
             c[0].v.set(h.x, -h.y);
-			c[0].fp.e.in_edge_2 = @enumFromInt(3);
-			c[0].fp.e.out_edge_2 = @enumFromInt(4);
+			c[0].fp.e.in_edge_2 = .edge_3;
+			c[0].fp.e.out_edge_2 = .edge_4;
 
             c[1].v.set(h.x, h.y);
-			c[1].fp.e.in_edge_2 = @enumFromInt(4);
-			c[1].fp.e.out_edge_2 = @enumFromInt(1);
+			c[1].fp.e.in_edge_2 = .edge_4;
+			c[1].fp.e.out_edge_2 = .edge_1;
         }
         else
         {
             c[0].v.set(-h.x, h.y);
-			c[0].fp.e.in_edge_2 = @enumFromInt(1);
-			c[0].fp.e.out_edge_2 = @enumFromInt(2);
+			c[0].fp.e.in_edge_2 = .edge_1;
+			c[0].fp.e.out_edge_2 = .edge_2;
 
 			c[1].v.set(-h.x, -h.y);
-			c[1].fp.e.in_edge_2 = @enumFromInt(2);
-			c[1].fp.e.out_edge_2 = @enumFromInt(3);
+			c[1].fp.e.in_edge_2 = .edge_2;
+			c[1].fp.e.out_edge_2 = .edge_3;
         }
     }
     else
@@ -114,22 +141,22 @@ fn compute_incident_edge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, ro
         if (0 < std.math.sign(n.y))
         {
             c[0].v.set(h.x, h.y);
-			c[0].fp.e.in_edge_2 = @enumFromInt(4);
-			c[0].fp.e.out_edge_2 = @enumFromInt(1);
+			c[0].fp.e.in_edge_2 = .edge_4;
+			c[0].fp.e.out_edge_2 = .edge_1;
 
             c[1].v.set(-h.x, h.y);
-			c[1].fp.e.in_edge_2 = @enumFromInt(1);
-			c[1].fp.e.out_edge_2 = @enumFromInt(2);
+			c[1].fp.e.in_edge_2 = .edge_1;
+			c[1].fp.e.out_edge_2 = .edge_2;
         }
         else
         {
             c[0].v.set(-h.x, -h.y);
-			c[0].fp.e.in_edge_2 = @enumFromInt(2);
-			c[0].fp.e.out_edge_2 = @enumFromInt(3);
+			c[0].fp.e.in_edge_2 = .edge_2;
+			c[0].fp.e.out_edge_2 = .edge_3;
 
 			c[1].v.set(h.x, -h.y);
-			c[1].fp.e.in_edge_2 = @enumFromInt(3);
-			c[1].fp.e.out_edge_2 = @enumFromInt(4);
+			c[1].fp.e.in_edge_2 = .edge_3;
+			c[1].fp.e.out_edge_2 = .edge_4;
         }
     }
 
@@ -137,13 +164,4 @@ fn compute_incident_edge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, ro
     c[0].v.assign(&rot_v.add(pos));
     rot_v = rot.mulVec2(&c[1].v);
     c[1].v.assign(&rot_v.add(pos));
-}
-
-pub fn collide(contacts: [*]Contact, body1: *const Body, body2: *const Body) usize
-{
-    _ = contacts;
-    _ = body1;
-    _ = body2;
-
-    return 0;
 }

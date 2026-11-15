@@ -12,11 +12,11 @@ const vec2MulFloat = vec.vec2MulFloat;
 const Vec2 = vec.Vec2;
 const dot = vec.dot;
 
-pub const FeaturePair = union
+pub const FeaturePair = extern union
 {
     value: i32,
 
-    e: struct
+    e: extern struct
     {
          in_edge_1: Edge,
         out_edge_1: Edge,

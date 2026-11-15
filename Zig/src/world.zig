@@ -8,7 +8,7 @@ const std = @import("std");
 
 pub const World = struct
 {
-    gravity: *Vec2,
+    gravity: Vec2,
     iterations: usize,
     alloc: std.mem.Allocator,
 
@@ -20,14 +20,14 @@ pub const World = struct
     pub const position_correction: bool = true;
     pub const warm_starting      : bool = true;
 
-    pub fn init(alloc: std.mem.Allocator, gravity: *Vec2, iterations: usize) @This()
+    pub fn init(alloc: std.mem.Allocator, gravity: *const Vec2, iterations: usize) @This()
     {
         const arbiters = std.AutoHashMap(ArbiterKey, Arbiter).init(alloc);
 
         const this = World {
+            .gravity = Vec2 { .x = gravity.x, .y = gravity.y },
             .iterations = iterations,
             .arbiters = arbiters,
-            .gravity = gravity,
             .alloc = alloc
         };
 
@@ -47,13 +47,17 @@ pub const World = struct
     pub fn clear(this: *World) void
     {
         this.joints.clearAndFree(this.alloc);
-        this.joints.deinit(this.alloc);
-
         this.bodies.clearAndFree(this.alloc);
+
+        this.joints.deinit(this.alloc);
         this.bodies.deinit(this.alloc);
 
         this.arbiters.clearAndFree();
         this.arbiters.deinit();
+
+        this.bodies = std.ArrayList(Body).empty;
+        this.joints = std.ArrayList(Joint).empty;
+        this.arbiters = std.AutoHashMap(ArbiterKey, Arbiter).init(this.alloc);
     }
 
     fn broad_phase(this: *World) void
@@ -76,7 +80,7 @@ pub const World = struct
 
                     if (iter == null)
                     {
-                        this.arbiters.putAssumeCapacity(key, new_arb);
+                        this.arbiters.put(key, new_arb) catch unreachable;
                     }
                     else
                     {
