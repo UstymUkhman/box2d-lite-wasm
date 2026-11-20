@@ -6,7 +6,6 @@ const Edge = @import("collide.zig").Edge;
 const collide = @import("collide.zig").collide;
 
 const floatCrossVec2 = vec.floatCrossVec2;
-const vec2CrossFloat = vec.vec2CrossFloat;
 const vec2CrossVec2 = vec.vec2CrossVec2;
 const vec2MulFloat = vec.vec2MulFloat;
 const Vec2 = vec.Vec2;
@@ -176,7 +175,9 @@ pub const Arbiter = struct
             k_normal += this.body1.inv_i + (dot(&r1, &r1) - rn1 * rn1) + this.body2.inv_i * (dot(&r2, &r2) - rn2 * rn2);
             contract.mass_normal = 1 / k_normal;
 
-            const tangent = vec2CrossFloat(&contract.normal, 1);
+            // const tangent = vec2CrossFloat(&contract.normal, 1);
+            var tangent = floatCrossVec2(1, &contract.normal);
+            tangent.assign(&tangent.neg());
 
             const rt1 = dot(&r1, &tangent);
             const rt2 = dot(&r2, &tangent);
@@ -243,7 +244,10 @@ pub const Arbiter = struct
             dv = b2.velocity.add(&floatCrossVec2(b2.angular_velocity, &contract.r2));
             dv.subAssign(&vr1);
 
-            const tangent = vec2CrossFloat(&contract.normal, 1);
+            // const tangent = vec2CrossFloat(&contract.normal, 1);
+            var tangent = floatCrossVec2(1, &contract.normal);
+            tangent.assign(&tangent.neg());
+
             const vt = dot(&dv, &tangent);
             var dPt = contract.mass_tangent * -vt;
 

@@ -34,14 +34,14 @@ pub const World = struct
         return this;
     }
 
-    pub fn add_joint(this: *World, joint: *const Joint) !void
+    pub fn add_joint(this: *World, joint: *const Joint) void
     {
-        try this.joints.append(this.alloc, joint.*);
+        this.joints.append(this.alloc, joint.*) catch unreachable;
     }
 
-    pub fn add_body(this: *World, body: *const Body) !void
+    pub fn add_body(this: *World, body: *const Body) void
     {
-        try this.bodies.append(this.alloc, body.*);
+        this.bodies.append(this.alloc, body.*) catch unreachable;
     }
 
     pub fn clear(this: *World) void

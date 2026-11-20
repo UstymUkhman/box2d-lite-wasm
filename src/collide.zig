@@ -1,10 +1,10 @@
-const vec2MulFloat = @import("utils/vec2.zig").vec2MulFloat;
 const FeaturePair = @import("arbiter.zig").FeaturePair;
+const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
 const Contact = @import("arbiter.zig").Contact;
-const Mat4 = @import("utils/mat4.zig").Mat4;
-const Vec2 = @import("utils/vec2.zig").Vec2;
-const dot = @import("utils/vec2.zig").dot;
+const Vec2 = @import("vec2.zig").Vec2;
+const Mat4 = @import("mat4.zig").Mat4;
 const Body = @import("body.zig").Body;
+const dot = @import("vec2.zig").dot;
 const std = @import("std");
 
 const Axis = enum
@@ -46,23 +46,32 @@ fn flip(fp: *FeaturePair) void
     std.mem.swap(Edge, &fp.e.out_edge_1, &fp.e.out_edge_2);
 }
 
-inline fn absVec2(vec: *const Vec2) Vec2
-{
-    return Vec2 { .x = @abs(vec.x), .y = @abs(vec.y) };
-}
-
 inline fn absMat4(mat: *const Mat4) Mat4
 {
-    var mat4 = Mat4 {};
-
-    const col1 = absVec2(&mat.col1);
-    const col2 = absVec2(&mat.col2);
-
-    mat4.fromVectors(&col1, &col2);
-    return mat4;
+    var col1 = mat.col1; var col2 = mat.col2;
+    return Mat4 { .col1 = col1.abs(), .col2 = col2.abs() };
 }
 
-fn clip_segment_to_line(v_out: *[2]ClipVertex, v_in: *[2]ClipVertex, normal: *const Vec2, offset: f32, clip_edge: Edge) usize
+inline fn mulMat4(a: *Mat4, b: *const Mat4) Mat4
+{
+    var mat = Mat4 {};
+
+    const col1 = a.mulVec2(&b.col1);
+    const col2 = a.mulVec2(&b.col2);
+
+    mat.col1.set(col1.x, col1.y);
+    mat.col2.set(col2.x, col2.y);
+
+    return mat;
+}
+
+fn clip_segment_to_line(
+    v_out: *[2]ClipVertex,
+    v_in: *[2]ClipVertex,
+    normal: *const Vec2,
+    offset: f32,
+    clip_edge: Edge
+) usize
 {
     var num_out : usize = 0;
 
@@ -184,21 +193,21 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
     var rot_b_t = rot_b.transpose();
 
     const dp = pos_b.sub(&pos_a);
-    const d_a = rot_a_t.mulVec2(&dp);
-    const d_b = rot_b_t.mulVec2(&dp);
+    var d_a = rot_a_t.mulVec2(&dp);
+    var d_b = rot_b_t.mulVec2(&dp);
 
-    const c = rot_a_t.mul(&rot_b);
+    const c = mulMat4(&rot_a_t, &rot_b);
     var abs_c = absMat4(&c);
     var abs_c_t = abs_c.transpose();
 
-    var face_a = absVec2(&d_a);
+    var face_a = d_a.abs();
     face_a.subAssign(&h_a);
     face_a.subAssign(&abs_c.mulVec2(&h_b));
 
     if (0 < face_a.x or face_a.y > 0)
         return 0;
 
-    var face_b = absVec2(&d_b);
+    var face_b = d_b.abs();
     face_b.subAssign(&abs_c_t.mulVec2(&h_a));
     face_b.subAssign(&h_b);
 
