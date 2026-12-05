@@ -34,18 +34,20 @@ fn init_demo(world: *lib.world.World, demo: *Demo, demos: *const [1]DemoFn, inde
 
 fn demo1(world: *lib.world.World, demo: *Demo) void
 {
-    var ground = lib.body.Body { .id = 0 };
+    var id = world.getBodyId();
+    var ground = lib.body.Body { .id = id };
     ground.set(&lib.vec.Vec2 { .x = 100, .y = 20 }, std.math.floatMax(f32));
     ground.position.set(0, ground.width.y * -0.5);
 
-    world.add_body(&ground);
+    world.addBody(&ground);
     demo.num_bodies += 1;
 
-    var body = lib.body.Body { .id = 1 };
+    id = world.getBodyId();
+    var body = lib.body.Body { .id = id };
     body.set(&lib.vec.Vec2 { .x = 1, .y = 1 }, 200);
     body.position.set(0, 4);
 
-    world.add_body(&body);
+    world.addBody(&body);
     demo.num_bodies += 1;
 }
 

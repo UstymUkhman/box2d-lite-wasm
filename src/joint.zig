@@ -1,18 +1,17 @@
-const vec = @import("./root.zig").vec;
-const vec2MulFloat = vec.vec2MulFloat;
-const vec2CrossVec2 = vec.vec2CrossVec2;
-const floatCrossVec2 = vec.floatCrossVec2;
-
-const Mat4 = @import("./root.zig").mat.Mat4;
-const World = @import("world.zig").World;
+const Mat4 = @import("mat4.zig").Mat4;
 const Body = @import("body.zig").Body;
-const Vec2 = vec.Vec2;
+const Vec2 = @import("vec2.zig").Vec2;
+const World = @import("world.zig").World;
+
+const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
+const vec2CrossVec2 = @import("vec2.zig").vec2CrossVec2;
+const floatCrossVec2 = @import("vec2.zig").floatCrossVec2;
 
 pub const Joint = struct
 {
-    m: Mat4 = Mat4 {},
+    mat: Mat4 = Mat4 {},
 
-    softness:    f32 = 0,
+    softness: f32 = 0,
     bias_factor: f32 = 0.2,
 
     body1: *Body = undefined,
@@ -21,7 +20,7 @@ pub const Joint = struct
     r1: Vec2 = Vec2 { .x = 0, .y = 0 },
     r2: Vec2 = Vec2 { .x = 0, .y = 0 },
 
-    bias:    Vec2 = Vec2 { .x = 0, .y = 0 },
+    bias: Vec2 = Vec2 { .x = 0, .y = 0 },
     impulse: Vec2 = Vec2 { .x = 0, .y = 0 },
 
     local_anchor1: Vec2 = Vec2 { .x = 0, .y = 0 },
@@ -29,33 +28,34 @@ pub const Joint = struct
 
     pub fn set(this: *Joint, body1: *Body, body2: *Body, anchor: *Vec2) void
     {
+        this.softness = 0;
+        this.bias_factor = 0.2;
+
         this.body1 = body1;
         this.body2 = body2;
+
+        this.impulse.set(0, 0);
 
         var rot1 = Mat4 {};
         var rot2 = Mat4 {};
 
-        rot1.fromAngle(body1.rotation);
-        rot2.fromAngle(body1.rotation);
+        rot1.fromAng(body1.rotation);
+        rot2.fromAng(body1.rotation);
 
         rot1 = rot1.transpose();
         rot2 = rot2.transpose();
 
         this.local_anchor1 = rot1.mulVec2(&anchor.sub(&body1.position));
         this.local_anchor2 = rot2.mulVec2(&anchor.sub(&body2.position));
-
-        this.softness = 0.0;
-        this.bias_factor = 0.2;
-        this.impulse.set(0.0, 0.0);
     }
 
-    pub fn pre_step(this: *Joint, inv_dt: f32) void
+    pub fn preStep(this: *Joint, inv_dt: f32) void
     {
         var rot1 = Mat4 {};
-        rot1.fromAngle(this.body1.rotation);
-
         var rot2 = Mat4 {};
-        rot2.fromAngle(this.body2.rotation);
+
+        rot1.fromAng(this.body1.rotation);
+        rot2.fromAng(this.body2.rotation);
 
         this.r1 = rot1.mulVec2(&this.local_anchor1);
         this.r2 = rot2.mulVec2(&this.local_anchor2);
@@ -81,15 +81,12 @@ pub const Joint = struct
         var k = k1.add(&k2.add(&k3));
         k.col1.x += this.softness;
         k.col2.y += this.softness;
-
-        this.m = k.invert();
-
-        const p1 = this.body1.position.add(&this.r1);
-        var p2 = this.body2.position.add(&this.r2);
-        const dp = p2.sub(&p1);
+        this.mat = k.invert();
 
         if (World.position_correction)
         {
+            var p2 = this.body2.position.add(&this.r2);
+            const dp = p2.sub(&this.body1.position.add(&this.r1));
             this.bias = vec2MulFloat(&vec2MulFloat(&dp, inv_dt), -this.bias_factor);
         }
         else
@@ -111,7 +108,7 @@ pub const Joint = struct
         }
     }
 
-    pub fn apply_impulse(this: *Joint) void
+    pub fn applyImpulse(this: *Joint) void
     {
         var dv = floatCrossVec2(this.body2.angular_velocity, &this.r2);
         dv.addAssign(&this.body2.velocity);
@@ -120,7 +117,7 @@ pub const Joint = struct
 
         var impulse = this.bias.sub(&dv);
         impulse.subAssign(&vec2MulFloat(&this.impulse, this.softness));
-        impulse = this.m.mulVec2(&impulse);
+        impulse = this.mat.mulVec2(&impulse);
 
         this.body1.velocity.subAssign(&vec2MulFloat(&impulse, this.body1.inv_mass));
         this.body1.angular_velocity -= this.body1.inv_i * vec2CrossVec2(&this.r1, &impulse);

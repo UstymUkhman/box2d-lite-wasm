@@ -46,25 +46,6 @@ fn flip(fp: *FeaturePair) void
     std.mem.swap(Edge, &fp.e.out_edge_1, &fp.e.out_edge_2);
 }
 
-inline fn absMat4(mat: *const Mat4) Mat4
-{
-    var col1 = mat.col1; var col2 = mat.col2;
-    return Mat4 { .col1 = col1.abs(), .col2 = col2.abs() };
-}
-
-inline fn mulMat4(a: *Mat4, b: *const Mat4) Mat4
-{
-    var mat = Mat4 {};
-
-    const col1 = a.mulVec2(&b.col1);
-    const col2 = a.mulVec2(&b.col2);
-
-    mat.col1.set(col1.x, col1.y);
-    mat.col2.set(col2.x, col2.y);
-
-    return mat;
-}
-
 fn clip_segment_to_line(
     v_out: *[2]ClipVertex,
     v_in: *[2]ClipVertex,
@@ -184,10 +165,10 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
     var pos_b = body_b.position;
 
     var rot_a = Mat4 {};
-    rot_a.fromAngle(body_a.rotation);
+    rot_a.fromAng(body_a.rotation);
 
     var rot_b = Mat4 {};
-    rot_b.fromAngle(body_b.rotation);
+    rot_b.fromAng(body_b.rotation);
 
     var rot_a_t = rot_a.transpose();
     var rot_b_t = rot_b.transpose();
@@ -196,8 +177,8 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
     var d_a = rot_a_t.mulVec2(&dp);
     var d_b = rot_b_t.mulVec2(&dp);
 
-    const c = mulMat4(&rot_a_t, &rot_b);
-    var abs_c = absMat4(&c);
+    var c = rot_a_t.mul(&rot_b);
+    var abs_c = c.abs();
     var abs_c_t = abs_c.transpose();
 
     var face_a = d_a.abs();

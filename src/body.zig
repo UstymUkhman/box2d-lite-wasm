@@ -1,7 +1,5 @@
 const std = @import("std");
-const Vec2 = @import("./root.zig").vec.Vec2;
-
-var id: u64 = 0;
+const Vec2 = @import("vec2.zig").Vec2;
 
 pub const Body = struct
 {
@@ -27,31 +25,31 @@ pub const Body = struct
 
     pub fn set(this: *Body, width: *const Vec2, mass: f32) void
     {
-        this.position.set(0, 0);
-        this.rotation = 0;
-
-        this.velocity.set(0, 0);
-        this.angular_velocity = 0;
-
-        this.width.assign(width);
-        this.friction = 0.2;
-
-        this.force.set(0, 0);
-        this.torque = 0;
-
         this.mass = mass;
+
+        this.friction = 0.2;
+        this.width.assign(width);
+
+        this.torque = 0;
+        this.force.set(0, 0);
+
+        this.rotation = 0;
+        this.position.set(0, 0);
+
+        this.angular_velocity = 0;
+        this.velocity.set(0, 0);
 
         if (mass < std.math.floatMax(f32))
         {
-            this.inv_mass = 1 / mass;
             this.i = mass * (width.x * width.x + width.y * width.y) / 12;
             this.inv_i = 1 / this.i;
+            this.inv_mass = 1 / mass;
         }
         else
         {
-            this.inv_mass = 0;
             this.i = std.math.floatMax(f32);
             this.inv_i = 0;
+            this.inv_mass = 0;
         }
     }
 

@@ -1,14 +1,16 @@
-const vec2MulFloat = @import("./root.zig").vec.vec2MulFloat;
-const ArbiterKey = @import("arbiter.zig").ArbiterKey;
-const Arbiter = @import("arbiter.zig").Arbiter;
-const Vec2 = @import("./root.zig").vec.Vec2;
-const Joint = @import("joint.zig").Joint;
-const Body = @import("body.zig").Body;
 const std = @import("std");
+const Vec2 = @import("vec2.zig").Vec2;
+const Body = @import("body.zig").Body;
+const Joint = @import("joint.zig").Joint;
+const Arbiter = @import("arbiter.zig").Arbiter;
+const ArbiterKey = @import("arbiter.zig").ArbiterKey;
+const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
 
 pub const World = struct
 {
     gravity: Vec2,
+    body_id: u64 = 0,
+
     iterations: usize,
     alloc: std.mem.Allocator,
 
@@ -22,45 +24,32 @@ pub const World = struct
 
     pub fn init(alloc: std.mem.Allocator, gravity: *const Vec2, iterations: usize) @This()
     {
-        const arbiters = std.AutoHashMap(ArbiterKey, Arbiter).init(alloc);
-
-        const this = World {
+        return World {
+            .arbiters = std.AutoHashMap(ArbiterKey, Arbiter).init(alloc),
             .gravity = Vec2 { .x = gravity.x, .y = gravity.y },
             .iterations = iterations,
-            .arbiters = arbiters,
             .alloc = alloc
         };
-
-        return this;
     }
 
-    pub fn add_joint(this: *World, joint: *const Joint) void
+    pub fn getBodyId(this: *World) u64
     {
-        this.joints.append(this.alloc, joint.*) catch unreachable;
+        const id = this.body_id;
+        this.body_id += 1;
+        return id;
     }
 
-    pub fn add_body(this: *World, body: *const Body) void
+    pub fn addBody(this: *World, body: *const Body) void
     {
         this.bodies.append(this.alloc, body.*) catch unreachable;
     }
 
-    pub fn clear(this: *World) void
+    pub fn addJoint(this: *World, joint: *const Joint) void
     {
-        this.joints.clearAndFree(this.alloc);
-        this.bodies.clearAndFree(this.alloc);
-
-        this.joints.deinit(this.alloc);
-        this.bodies.deinit(this.alloc);
-
-        this.arbiters.clearAndFree();
-        this.arbiters.deinit();
-
-        this.bodies = std.ArrayList(Body).empty;
-        this.joints = std.ArrayList(Joint).empty;
-        this.arbiters = std.AutoHashMap(ArbiterKey, Arbiter).init(this.alloc);
+        this.joints.append(this.alloc, joint.*) catch unreachable;
     }
 
-    fn broad_phase(this: *World) void
+    fn broadPhase(this: *World) void
     {
         for (this.bodies.items) |*bi|
         {
@@ -71,10 +60,10 @@ pub const World = struct
                     continue;
                 }
 
-                const key = ArbiterKey.init(bi, bj);
                 var new_arb = Arbiter.init(bi, bj);
+                const key = ArbiterKey.init(bi, bj);
 
-                if (new_arb.num_contacts > 0)
+                if (0 < new_arb.num_contacts)
                 {
                     var iter = this.arbiters.get(key);
 
@@ -97,7 +86,9 @@ pub const World = struct
 
     pub fn step(this: *World, dt: f32) void
     {
-        this.broad_phase();
+        const inv_dt = if (0 < dt) 1 / dt else 0;
+
+        this.broadPhase();
 
         for (this.bodies.items) |*body|
         {
@@ -111,16 +102,15 @@ pub const World = struct
         }
 
         var iterator = this.arbiters.iterator();
-        const inv_dt = if (0 < dt) 1 / dt else 0;
 
         while (iterator.next()) |arbiter|
         {
-            arbiter.value_ptr.pre_step(inv_dt);
+            arbiter.value_ptr.preStep(inv_dt);
         }
 
         for (this.joints.items) |*joint|
         {
-            joint.pre_step(inv_dt);
+            joint.preStep(inv_dt);
         }
 
         for (0..this.iterations) |_|
@@ -129,12 +119,12 @@ pub const World = struct
 
             while (iterator.next()) |arbiter|
             {
-                arbiter.value_ptr.apply_impulse();
+                arbiter.value_ptr.applyImpulse();
             }
 
             for (this.joints.items) |*joint|
             {
-                joint.apply_impulse();
+                joint.applyImpulse();
             }
         }
 
@@ -146,5 +136,20 @@ pub const World = struct
             body.force.set(0, 0);
             body.torque = 0;
         }
+    }
+
+    pub fn clear(this: *World) void
+    {
+        this.bodies.clearAndFree(this.alloc);
+        this.bodies.deinit(this.alloc);
+        this.bodies = std.ArrayList(Body).empty;
+
+        this.joints.clearAndFree(this.alloc);
+        this.joints.deinit(this.alloc);
+        this.joints = std.ArrayList(Joint).empty;
+
+        this.arbiters.clearAndFree();
+        this.arbiters.deinit();
+        this.arbiters = std.AutoHashMap(ArbiterKey, Arbiter).init(this.alloc);
     }
 };

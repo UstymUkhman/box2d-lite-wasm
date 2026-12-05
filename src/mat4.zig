@@ -1,19 +1,39 @@
-const std = @import("std");
 const Vec2 = @import("vec2.zig").Vec2;
+const std = @import("std");
 
 pub const Mat4 = struct
 {
     col1: Vec2 = Vec2 {},
     col2: Vec2 = Vec2 {},
 
-    pub fn add(this: *Mat4, addend: *const Mat4) Mat4
+    pub fn fromAng(this: *Mat4, angle: f32) void
+    {
+        const cos = @cos(angle);
+        const sin = @sin(angle);
+
+        this.col1.x =  cos;
+        this.col1.y =  sin;
+
+        this.col2.x = -sin;
+        this.col2.y =  cos;
+    }
+
+    fn fromVec(this: *Mat4, col1: *const Vec2, col2: *const Vec2) void
+    {
+        this.col1.set(col1.x, col1.y);
+        this.col2.set(col2.x, col2.y);
+    }
+
+    pub fn mul(this: *Mat4, multiplier: *const Mat4) Mat4
     {
         var mat = Mat4 {};
 
-        const col1 = this.col1.add(&addend.col1);
-        const col2 = this.col2.add(&addend.col2);
+        const col1 = this.mulVec2(&multiplier.col1);
+        const col2 = this.mulVec2(&multiplier.col2);
 
-        mat.fromVectors(&col1, &col2);
+        mat.col1.set(col1.x, col1.y);
+        mat.col2.set(col2.x, col2.y);
+
         return mat;
     }
 
@@ -25,22 +45,15 @@ pub const Mat4 = struct
         };
     }
 
-    fn fromVectors(this: *Mat4, col1: *const Vec2, col2: *const Vec2) void
+    pub fn add(this: *Mat4, addend: *const Mat4) Mat4
     {
-        this.col1.set(col1.x, col1.y);
-        this.col2.set(col2.x, col2.y);
-    }
+        var mat = Mat4 {};
 
-    pub fn fromAngle(this: *Mat4, angle: f32) void
-    {
-        const cos = @cos(angle);
-        const sin = @sin(angle);
+        const col1 = this.col1.add(&addend.col1);
+        const col2 = this.col2.add(&addend.col2);
 
-        this.col1.x = cos;
-        this.col1.y = sin;
-
-        this.col2.x = -sin;
-        this.col2.y =  cos;
+        mat.fromVec(&col1, &col2);
+        return mat;
     }
 
     pub fn transpose(this: *Mat4) Mat4
@@ -50,7 +63,7 @@ pub const Mat4 = struct
         const col1 = Vec2 { .x = this.col1.x, .y = this.col2.x };
         const col2 = Vec2 { .x = this.col1.y, .y = this.col2.y };
 
-        mat.fromVectors(&col1, &col2);
+        mat.fromVec(&col1, &col2);
         return mat;
     }
 
@@ -72,5 +85,16 @@ pub const Mat4 = struct
         mat.col2.y =  det * a;
 
         return mat;
+    }
+
+    pub fn abs(this: *Mat4) Mat4
+    {
+        var col1 = this.col1;
+        var col2 = this.col2;
+
+        return Mat4 {
+            .col1 = col1.abs(),
+            .col2 = col2.abs()
+        };
     }
 };

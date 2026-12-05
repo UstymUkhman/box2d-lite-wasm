@@ -156,7 +156,7 @@ pub const Arbiter = struct
         this.num_contacts = num_contacts;
     }
 
-    pub fn pre_step(this: *Arbiter, inv_dt: f32) void
+    pub fn preStep(this: *Arbiter, inv_dt: f32) void
     {
         const k_bias_factor = if (World.position_correction) 0.2 else 0.0;
         const k_allowed_penetration = 0.01;
@@ -202,7 +202,7 @@ pub const Arbiter = struct
         }
     }
 
-    pub fn apply_impulse(this: *Arbiter) void
+    pub fn applyImpulse(this: *Arbiter) void
     {
         var b1 = this.body1;
         var b2 = this.body2;
