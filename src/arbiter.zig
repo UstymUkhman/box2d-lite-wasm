@@ -1,15 +1,13 @@
-const vec = @import("./root.zig").vec;
+const dot = @import("vec2.zig").dot;
+const Vec2 = @import("vec2.zig").Vec2;
 const Body = @import("body.zig").Body;
 const clamp = @import("std").math.clamp;
 const World = @import("world.zig").World;
 const Edge = @import("collide.zig").Edge;
 const collide = @import("collide.zig").collide;
-
-const floatCrossVec2 = vec.floatCrossVec2;
-const vec2CrossVec2 = vec.vec2CrossVec2;
-const vec2MulFloat = vec.vec2MulFloat;
-const Vec2 = vec.Vec2;
-const dot = vec.dot;
+const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
+const vec2CrossVec2 = @import("vec2.zig").vec2CrossVec2;
+const floatCrossVec2 = @import("vec2.zig").floatCrossVec2;
 
 pub const FeaturePair = extern union
 {
@@ -17,10 +15,10 @@ pub const FeaturePair = extern union
 
     e: extern struct
     {
-         in_edge_1: Edge,
-        out_edge_1: Edge,
-         in_edge_2: Edge,
-        out_edge_2: Edge
+         in_edge1: Edge,
+        out_edge1: Edge,
+         in_edge2: Edge,
+        out_edge2: Edge
     }
 };
 
@@ -125,7 +123,7 @@ pub const Arbiter = struct
             if (c > -1)
             {
                 merged_contracts[n] = c_new;
-                var m = merged_contracts[n];
+                const m = &merged_contracts[n];
 
                 if (World.warm_starting)
                 {
@@ -163,7 +161,7 @@ pub const Arbiter = struct
 
         for (0..this.num_contacts) |c|
         {
-            var contract = this.contacts[c];
+            const contract = &this.contacts[c];
 
             const r1 = contract.position.sub(&this.body1.position);
             const r2 = contract.position.sub(&this.body2.position);
@@ -172,10 +170,9 @@ pub const Arbiter = struct
             const rn2 = dot(&r2, &contract.normal);
 
             var k_normal = this.body1.inv_mass + this.body2.inv_mass;
-            k_normal += this.body1.inv_i + (dot(&r1, &r1) - rn1 * rn1) + this.body2.inv_i * (dot(&r2, &r2) - rn2 * rn2);
+            k_normal += this.body1.inv_i * (dot(&r1, &r1) - rn1 * rn1) + this.body2.inv_i * (dot(&r2, &r2) - rn2 * rn2);
             contract.mass_normal = 1 / k_normal;
 
-            // const tangent = vec2CrossFloat(&contract.normal, 1);
             var tangent = floatCrossVec2(1, &contract.normal);
             tangent.assign(&tangent.neg());
 
@@ -209,7 +206,7 @@ pub const Arbiter = struct
 
         for (0..this.num_contacts) |c|
         {
-            var contract = this.contacts[c];
+            const contract = &this.contacts[c];
 
             contract.r1 = contract.position.sub(&b1.position);
             contract.r2 = contract.position.sub(&b2.position);
@@ -244,7 +241,6 @@ pub const Arbiter = struct
             dv = b2.velocity.add(&floatCrossVec2(b2.angular_velocity, &contract.r2));
             dv.subAssign(&vr1);
 
-            // const tangent = vec2CrossFloat(&contract.normal, 1);
             var tangent = floatCrossVec2(1, &contract.normal);
             tangent.assign(&tangent.neg());
 

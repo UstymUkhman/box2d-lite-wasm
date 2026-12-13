@@ -51,9 +51,9 @@ pub const World = struct
 
     fn broadPhase(this: *World) void
     {
-        for (this.bodies.items) |*bi|
+        for (this.bodies.items, 0..) |*bi, i|
         {
-            for (this.bodies.items) |*bj|
+            for (this.bodies.items[i + 1..]) |*bj|
             {
                 if (bi.*.inv_mass == 0 and bj.*.inv_mass == 0)
                 {

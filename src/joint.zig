@@ -40,7 +40,7 @@ pub const Joint = struct
         var rot2 = Mat4 {};
 
         rot1.fromAng(body1.rotation);
-        rot2.fromAng(body1.rotation);
+        rot2.fromAng(body2.rotation);
 
         rot1 = rot1.transpose();
         rot2 = rot2.transpose();

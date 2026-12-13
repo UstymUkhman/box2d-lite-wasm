@@ -27,10 +27,10 @@ pub const Edge = enum(u8)
 const no_edges = FeaturePair
 {
     .e = .{
-         .in_edge_1 = .none,
-        .out_edge_1 = .none,
-         .in_edge_2 = .none,
-        .out_edge_2 = .none
+         .in_edge1 = .none,
+        .out_edge1 = .none,
+         .in_edge2 = .none,
+        .out_edge2 = .none
     }
 };
 
@@ -42,8 +42,8 @@ const ClipVertex = struct
 
 fn flip(fp: *FeaturePair) void
 {
-    std.mem.swap(Edge, &fp.e.in_edge_1, &fp.e.in_edge_2);
-    std.mem.swap(Edge, &fp.e.out_edge_1, &fp.e.out_edge_2);
+    std.mem.swap(Edge, &fp.e.in_edge1, &fp.e.in_edge2);
+    std.mem.swap(Edge, &fp.e.out_edge1, &fp.e.out_edge2);
 }
 
 fn clip_segment_to_line(
@@ -80,14 +80,14 @@ fn clip_segment_to_line(
         if (0 < distance_0)
         {
             v_out[num_out].fp = v_in[0].fp;
-            v_out[num_out].fp.e.in_edge_1 = clip_edge;
-			v_out[num_out].fp.e.in_edge_2 = .none;
+            v_out[num_out].fp.e.in_edge1 = clip_edge;
+			v_out[num_out].fp.e.in_edge2 = .none;
         }
         else
         {
             v_out[num_out].fp = v_in[1].fp;
-            v_out[num_out].fp.e.out_edge_1 = clip_edge;
-            v_out[num_out].fp.e.out_edge_2 = .none;
+            v_out[num_out].fp.e.out_edge1 = clip_edge;
+            v_out[num_out].fp.e.out_edge2 = .none;
         }
 
         num_out += 1;
@@ -108,22 +108,22 @@ fn compute_incident_edge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, ro
         if (0 < std.math.sign(n.x))
         {
             c[0].v.set(h.x, -h.y);
-			c[0].fp.e.in_edge_2 = .edge_3;
-			c[0].fp.e.out_edge_2 = .edge_4;
+			c[0].fp.e.in_edge2 = .edge_3;
+			c[0].fp.e.out_edge2 = .edge_4;
 
             c[1].v.set(h.x, h.y);
-			c[1].fp.e.in_edge_2 = .edge_4;
-			c[1].fp.e.out_edge_2 = .edge_1;
+			c[1].fp.e.in_edge2 = .edge_4;
+			c[1].fp.e.out_edge2 = .edge_1;
         }
         else
         {
             c[0].v.set(-h.x, h.y);
-			c[0].fp.e.in_edge_2 = .edge_1;
-			c[0].fp.e.out_edge_2 = .edge_2;
+			c[0].fp.e.in_edge2 = .edge_1;
+			c[0].fp.e.out_edge2 = .edge_2;
 
 			c[1].v.set(-h.x, -h.y);
-			c[1].fp.e.in_edge_2 = .edge_2;
-			c[1].fp.e.out_edge_2 = .edge_3;
+			c[1].fp.e.in_edge2 = .edge_2;
+			c[1].fp.e.out_edge2 = .edge_3;
         }
     }
     else
@@ -131,22 +131,22 @@ fn compute_incident_edge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, ro
         if (0 < std.math.sign(n.y))
         {
             c[0].v.set(h.x, h.y);
-			c[0].fp.e.in_edge_2 = .edge_4;
-			c[0].fp.e.out_edge_2 = .edge_1;
+			c[0].fp.e.in_edge2 = .edge_4;
+			c[0].fp.e.out_edge2 = .edge_1;
 
             c[1].v.set(-h.x, h.y);
-			c[1].fp.e.in_edge_2 = .edge_1;
-			c[1].fp.e.out_edge_2 = .edge_2;
+			c[1].fp.e.in_edge2 = .edge_1;
+			c[1].fp.e.out_edge2 = .edge_2;
         }
         else
         {
             c[0].v.set(-h.x, -h.y);
-			c[0].fp.e.in_edge_2 = .edge_2;
-			c[0].fp.e.out_edge_2 = .edge_3;
+			c[0].fp.e.in_edge2 = .edge_2;
+			c[0].fp.e.out_edge2 = .edge_3;
 
 			c[1].v.set(h.x, -h.y);
-			c[1].fp.e.in_edge_2 = .edge_3;
-			c[1].fp.e.out_edge_2 = .edge_4;
+			c[1].fp.e.in_edge2 = .edge_3;
+			c[1].fp.e.out_edge2 = .edge_4;
         }
     }
 
@@ -209,7 +209,7 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
         normal = if (0 < d_a.y) rot_a.col2 else rot_a.col2.neg();
     }
 
-    if (face_b.x > relative_tol * separation + absolute_tol + h_b.x)
+    if (face_b.x > relative_tol * separation + absolute_tol * h_b.x)
     {
         axis = .face_b_x;
         separation = face_b.x;
@@ -322,10 +322,10 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
         if (sep <= 0)
         {
             contacts[num_contacts].separation = sep;
-			contacts[num_contacts].normal = normal;
+	    contacts[num_contacts].normal = normal;
 
             contacts[num_contacts].position = clip_points2[i].v.sub(&vec2MulFloat(&front_normal, sep));
-			contacts[num_contacts].feature = clip_points2[i].fp;
+	    contacts[num_contacts].feature = clip_points2[i].fp;
 
             if (axis == .face_b_x or axis == .face_b_y)
                 flip(&contacts[num_contacts].feature);
