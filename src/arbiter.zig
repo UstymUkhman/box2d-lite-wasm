@@ -1,9 +1,10 @@
-const dot = @import("vec2.zig").dot;
-const Vec2 = @import("vec2.zig").Vec2;
-const Body = @import("body.zig").Body;
-const clamp = @import("std").math.clamp;
-const World = @import("world.zig").World;
 const Edge = @import("collide.zig").Edge;
+const World = @import("world.zig").World;
+const Body = @import("body.zig").Body;
+const Vec2 = @import("vec2.zig").Vec2;
+
+const dot = @import("vec2.zig").dot;
+const clamp = @import("std").math.clamp;
 const collide = @import("collide.zig").collide;
 const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
 const vec2CrossVec2 = @import("vec2.zig").vec2CrossVec2;
@@ -13,7 +14,7 @@ pub const FeaturePair = extern union
 {
     value: i32,
 
-    e: extern struct
+    edge: extern struct
     {
          in_edge1: Edge,
         out_edge1: Edge,
@@ -34,13 +35,13 @@ pub const Contact = struct
     tangent_impulse: f32 = 0,
     normal_bias_impulse: f32 = 0,
 
-    feature: FeaturePair = undefined,
+    pair: FeaturePair = undefined,
 
     r1: Vec2 = Vec2 { .x = 0, .y = 0 },
     r2: Vec2 = Vec2 { .x = 0, .y = 0 },
 
     normal: Vec2 = Vec2 { .x = 0, .y = 0 },
-    position: Vec2 = Vec2 { .x = 0, .y = 0 },
+    position: Vec2 = Vec2 { .x = 0, .y = 0 }
 };
 
 pub const ArbiterKey = struct
@@ -106,14 +107,14 @@ pub const Arbiter = struct
 
         for (0..num_contacts) |n|
         {
-            var c : i32 = -1;
+            var c: i32 = -1;
             const c_new = new_contacts[n];
 
             for (0..this.num_contacts) |o|
             {
                 const c_old = this.contacts[o];
 
-                if (c_new.feature.value == c_old.feature.value)
+                if (c_new.pair.value == c_old.pair.value)
                 {
                     c = @intCast(o);
                     break;
@@ -128,7 +129,6 @@ pub const Arbiter = struct
                 if (World.warm_starting)
                 {
                     const c_old = this.contacts[@intCast(c)];
-
                     m.normal_impulse = c_old.normal_impulse;
                     m.tangent_impulse = c_old.tangent_impulse;
                     m.normal_bias_impulse = c_old.normal_bias_impulse;
@@ -156,8 +156,8 @@ pub const Arbiter = struct
 
     pub fn preStep(this: *Arbiter, inv_dt: f32) void
     {
-        const k_bias_factor = if (World.position_correction) 0.2 else 0.0;
         const k_allowed_penetration = 0.01;
+        const k_bias_factor = if (World.position_correction) 0.2 else 0.0;
 
         for (0..this.num_contacts) |c|
         {
@@ -169,8 +169,11 @@ pub const Arbiter = struct
             const rn1 = dot(&r1, &contract.normal);
             const rn2 = dot(&r2, &contract.normal);
 
+            const lr1 = dot(&r1, &r1);
+            const lr2 = dot(&r2, &r2);
+
             var k_normal = this.body1.inv_mass + this.body2.inv_mass;
-            k_normal += this.body1.inv_i * (dot(&r1, &r1) - rn1 * rn1) + this.body2.inv_i * (dot(&r2, &r2) - rn2 * rn2);
+            k_normal += this.body1.inv_i * (lr1 - rn1 * rn1) + this.body2.inv_i * (lr2 - rn2 * rn2);
             contract.mass_normal = 1 / k_normal;
 
             var tangent = floatCrossVec2(1, &contract.normal);
@@ -180,7 +183,7 @@ pub const Arbiter = struct
             const rt2 = dot(&r2, &tangent);
 
             var k_tangent = this.body1.inv_mass + this.body2.inv_mass;
-            k_tangent += this.body1.inv_i * (dot(&r1, &r1) - rt1 * rt1) + this.body2.inv_i * (dot(&r2, &r2) - rt2 * rt2);
+            k_tangent += this.body1.inv_i * (lr1 - rt1 * rt1) + this.body2.inv_i * (lr2 - rt2 * rt2);
             contract.mass_tangent = 1 / k_tangent;
 
             contract.bias = -k_bias_factor * inv_dt * @min(0, contract.separation + k_allowed_penetration);
@@ -211,9 +214,9 @@ pub const Arbiter = struct
             contract.r1 = contract.position.sub(&b1.position);
             contract.r2 = contract.position.sub(&b2.position);
 
-            var vr1 = b1.velocity.add(&floatCrossVec2(b1.angular_velocity, &contract.r1));
             var dv = b2.velocity.add(&floatCrossVec2(b2.angular_velocity, &contract.r2));
-            dv.subAssign(&vr1);
+            dv.subAssign(&b1.velocity);
+            dv.subAssign(&floatCrossVec2(b1.angular_velocity, &contract.r1));
 
             const vn = dot(&dv, &contract.normal);
             var dPn = contract.mass_normal * (-vn + contract.bias);
@@ -237,9 +240,9 @@ pub const Arbiter = struct
             b2.velocity.addAssign(&vec2MulFloat(&pn, b2.inv_mass));
             b2.angular_velocity += b2.inv_i * vec2CrossVec2(&contract.r2, &pn);
 
-            vr1 = b1.velocity.add(&floatCrossVec2(b1.angular_velocity, &contract.r1));
             dv = b2.velocity.add(&floatCrossVec2(b2.angular_velocity, &contract.r2));
-            dv.subAssign(&vr1);
+            dv.subAssign(&b1.velocity);
+            dv.subAssign(&floatCrossVec2(b1.angular_velocity, &contract.r1));
 
             var tangent = floatCrossVec2(1, &contract.normal);
             tangent.assign(&tangent.neg());
@@ -251,7 +254,6 @@ pub const Arbiter = struct
             {
                 const maxPt = this.friction * contract.normal_impulse;
                 const old_tangent_impulse = contract.tangent_impulse;
-
                 contract.tangent_impulse = clamp(old_tangent_impulse + dPt, -maxPt, maxPt);
                 dPt = contract.tangent_impulse - old_tangent_impulse;
             }
