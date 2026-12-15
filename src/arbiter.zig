@@ -157,7 +157,7 @@ pub const Arbiter = struct
     pub fn preStep(this: *Arbiter, inv_dt: f32) void
     {
         const k_allowed_penetration = 0.01;
-        const k_bias_factor = if (World.position_correction) 0.2 else 0.0;
+        const k_bias_factor: f32 = if (World.position_correction) 0.2 else 0.0;
 
         for (0..this.num_contacts) |c|
         {

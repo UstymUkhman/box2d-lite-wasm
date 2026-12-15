@@ -5,16 +5,13 @@
 extern "C" {
 #endif
 
-// The native viewer talks to Dear ImGui through this small C ABI so that the
-// Zig side never has to deal with translated C++ classes or namespaces.
+int  uiInit(void* window, float font_scale);
+void uiShutdown(void);
 
-int  ui_init(void* window, float font_scale);
-void ui_shutdown(void);
+void uiNewFrame(void);
+void uiRender(void);
 
-void ui_new_frame(void);
-void ui_render(void);
-
-void ui_text(float x, float y, const char* text);
+void uiText(float x, float y, const char* text);
 
 #ifdef __cplusplus
 }

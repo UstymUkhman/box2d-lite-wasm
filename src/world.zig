@@ -18,9 +18,9 @@ pub const World = struct
     joints: std.ArrayList(Joint) = .empty,
     arbiters: std.AutoHashMap(ArbiterKey, Arbiter),
 
-    pub const accumulate_impulses: bool = true;
-    pub const position_correction: bool = true;
-    pub const warm_starting      : bool = true;
+    pub var accumulate_impulses: bool = true;
+    pub var position_correction: bool = true;
+    pub var warm_starting      : bool = true;
 
     pub fn init(alloc: std.mem.Allocator, gravity: *const Vec2, iterations: usize) @This()
     {
