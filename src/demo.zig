@@ -4,6 +4,8 @@ const glfw = @import("glfw");
 const lib = @import("root.zig");
 const imgui = @import("imgui_shim");
 
+const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
+const DemoFn = *const fn (*lib.World) void;
 var window: ?*glfw.GLFWwindow = null;
 
 var width : c_int = 1280;
@@ -16,40 +18,38 @@ const Demo = struct
 {
     iterations: usize = 10,
     time_step: f32 = 1.0 / 60.0,
-    gravity: lib.vec.Vec2 = .{ .x = 0, .y = -10 }
+    gravity: lib.Vec2 = .{ .x = 0, .y = -10 }
 };
 
-const DemoFn = *const fn (*lib.world.World) void;
-
-fn initDemo(world: *lib.world.World, demos: *const [1]DemoFn, index: usize) void
+fn initDemo(world: *lib.World, demos: *const [1]DemoFn, index: usize) void
 {
     world.clear();
 	demos[index](world);
 }
 
-fn demo1(world: *lib.world.World) void
+fn demo1(world: *lib.World) void
 {
-    var ground = lib.body.Body { .id = world.getBodyId() };
-    ground.set(&lib.vec.Vec2 { .x = 100, .y = 20 }, std.math.floatMax(f32));
+    var ground = lib.Body { .id = world.getBodyId() };
+    ground.set(&lib.Vec2 { .x = 100, .y = 20 }, std.math.floatMax(f32));
     ground.position.set(0, ground.width.y * -0.5);
     world.addBody(&ground);
 
-    var body = lib.body.Body { .id = world.getBodyId() };
-    body.set(&lib.vec.Vec2 { .x = 1, .y = 1 }, 200);
+    var body = lib.Body { .id = world.getBodyId() };
+    body.set(&lib.Vec2 { .x = 1, .y = 1 }, 200);
     body.position.set(0, 4);
     world.addBody(&body);
 }
 
-fn drawBody(body: *const lib.body.Body) void
+fn drawBody(body: *const lib.Body) void
 {
-    var r = lib.mat.Mat4 {};
+    var r = lib.Mat4 {};
     r.fromAng(body.rotation);
 
-    var h = lib.vec.Vec2 {};
+    var h = lib.Vec2 {};
     h.assign(&body.width);
-    h = lib.vec.vec2MulFloat(&h, 0.5);
+    h = vec2MulFloat(&h, 0.5);
 
-    var vert = [_]lib.vec.Vec2 {
+    var vert = [_]lib.Vec2 {
         .{ .x = -h.x, .y = -h.y },
         .{ .x =  h.x, .y = -h.y },
         .{ .x =  h.x, .y =  h.y },
@@ -81,12 +81,12 @@ fn drawBody(body: *const lib.body.Body) void
     glad.glEnd();
 }
 
-fn drawJoint(joint: *const lib.joint.Joint) void
+fn drawJoint(joint: *const lib.Joint) void
 {
-    var r1 = lib.mat.Mat4 {};
+    var r1 = lib.Mat4 {};
     r1.fromAng(joint.body1.rotation);
 
-    var r2 = lib.mat.Mat4 {};
+    var r2 = lib.Mat4 {};
     r2.fromAng(joint.body2.rotation);
 
     var x1 = joint.body1.position;
@@ -143,11 +143,11 @@ fn keyboard(_: ?*glfw.GLFWwindow, key: c_int, _: c_int, action: c_int, _: c_int)
 
         glfw.GLFW_KEY_1...glfw.GLFW_KEY_9 => std.debug.print("initDemo(&world, &demos, {});\n", .{ key - glfw.GLFW_KEY_1 }),
 
-        glfw.GLFW_KEY_A => lib.world.World.accumulate_impulses = !lib.world.World.accumulate_impulses,
+        glfw.GLFW_KEY_A => lib.World.accumulate_impulses = !lib.World.accumulate_impulses,
 
-        glfw.GLFW_KEY_P => lib.world.World.position_correction = !lib.world.World.position_correction,
+        glfw.GLFW_KEY_P => lib.World.position_correction = !lib.World.position_correction,
 
-        glfw.GLFW_KEY_W => lib.world.World.warm_starting = !lib.world.World.warm_starting,
+        glfw.GLFW_KEY_W => lib.World.warm_starting = !lib.World.warm_starting,
 
         glfw.GLFW_KEY_SPACE => std.debug.print("launchBomb();\n", .{}),
 
@@ -204,7 +204,7 @@ pub fn main(init: std.process.Init) !void
 
     var demo: Demo = Demo {};
     const demos = [_]DemoFn { demo1 };
-    var world = lib.world.World.init(init.gpa, &demo.gravity, demo.iterations);
+    var world = lib.World.init(init.gpa, &demo.gravity, demo.iterations);
 
     defer world.clear();
     initDemo(&world, &demos, 0);
@@ -219,16 +219,16 @@ pub fn main(init: std.process.Init) !void
         imgui.uiText(5, 5, "Demo 1: A Single Box");
         imgui.uiText(5, 35, "Keys: 1-9 Demos, Space to Launch the Bomb");
 
-        const impulses = if (lib.world.World.accumulate_impulses) "ON" else "OFF";
+        const impulses = if (lib.World.accumulate_impulses) "ON" else "OFF";
         _ = try std.fmt.bufPrint(&buffer, "(A)ccumulation {s}", .{ impulses });
         imgui.uiText(5, 65, &buffer);
 
-        const position = if (lib.world.World.position_correction) "ON" else "OFF";
+        const position = if (lib.World.position_correction) "ON" else "OFF";
         _ = try std.fmt.bufPrint(&buffer, "(P)osition Correction {s}", .{ position });
         imgui.uiText(5, 95, &buffer);
         buffer = undefined;
 
-        const starting = if (lib.world.World.warm_starting) "ON" else "OFF";
+        const starting = if (lib.World.warm_starting) "ON" else "OFF";
         _ = try std.fmt.bufPrint(&buffer, "(W)arm Starting {s}", .{ starting });
         imgui.uiText(5, 125, &buffer);
 
