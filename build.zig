@@ -170,9 +170,10 @@ fn buildWasm(b: *std.Build, optimize: std.builtin.Optimize) *std.Build.Step.Comp
     });
 
     module.export_symbol_names = &[_][]const u8{
-        "engine_init",
-        "engine_reset",
-        "engine_deinit"
+        "init",
+        "step",
+        "reset",
+        "deinit"
     };
 
     const exe = b.addExecutable(.{
