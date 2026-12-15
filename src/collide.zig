@@ -1,11 +1,13 @@
 const FeaturePair = @import("arbiter.zig").FeaturePair;
-const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
 const Contact = @import("arbiter.zig").Contact;
 const Vec2 = @import("vec2.zig").Vec2;
 const Mat4 = @import("mat4.zig").Mat4;
 const Body = @import("body.zig").Body;
+
 const dot = @import("vec2.zig").dot;
-const std = @import("std");
+const swap = @import("std").mem.swap;
+const sign = @import("std").math.sign;
+const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
 
 const Axis = enum
 {
@@ -18,76 +20,76 @@ const Axis = enum
 pub const Edge = enum(u8)
 {
     none = 0,
-    edge_1,
-    edge_2,
-    edge_3,
-    edge_4
+    edge1,
+    edge2,
+    edge3,
+    edge4
 };
 
 const no_edges = FeaturePair
 {
-    .e = .{
-         .in_edge_1 = .none,
-        .out_edge_1 = .none,
-         .in_edge_2 = .none,
-        .out_edge_2 = .none
+    .edge = .{
+         .in_edge1 = .none,
+        .out_edge1 = .none,
+         .in_edge2 = .none,
+        .out_edge2 = .none
     }
 };
 
 const ClipVertex = struct
 {
-    v: Vec2,
-    fp: FeaturePair = no_edges
+    pair: FeaturePair = no_edges,
+    vec: Vec2 = Vec2 { .x = 0, .y = 0 }
 };
 
-fn flip(fp: *FeaturePair) void
+fn flip(pair: *FeaturePair) void
 {
-    std.mem.swap(Edge, &fp.e.in_edge_1, &fp.e.in_edge_2);
-    std.mem.swap(Edge, &fp.e.out_edge_1, &fp.e.out_edge_2);
+    swap(Edge, &pair.edge.in_edge1, &pair.edge.in_edge2);
+    swap(Edge, &pair.edge.out_edge1, &pair.edge.out_edge2);
 }
 
-fn clip_segment_to_line(
+fn clipSegmentToLine(
     v_out: *[2]ClipVertex,
     v_in: *[2]ClipVertex,
     normal: *const Vec2,
-    offset: f32,
-    clip_edge: Edge
+    clip_edge: Edge,
+    offset: f32
 ) usize
 {
-    var num_out : usize = 0;
+    const distance0 = dot(normal, &v_in[0].vec) - offset;
+    const distance1 = dot(normal, &v_in[1].vec) - offset;
 
-    const distance_0 = dot(normal, &v_in[0].v) - offset;
-    const distance_1 = dot(normal, &v_in[1].v) - offset;
+    var num_out: usize = 0;
 
-    if (distance_0 <= 0)
+    if (distance0 <= 0)
     {
         v_out[num_out] = v_in[0];
         num_out += 1;
     }
 
-    if (distance_1 <= 0)
+    if (distance1 <= 0)
     {
         v_out[num_out] = v_in[1];
         num_out += 1;
     }
 
-    if (distance_0 * distance_1 < 0)
+    if (distance0 * distance1 < 0)
     {
-        const interp = distance_0 / (distance_0 - distance_1);
-        var v_in_interp = vec2MulFloat(&v_in[1].v.sub(&v_in[0].v), interp);
-        v_out[num_out].v.assign(&v_in_interp.add(&v_in[0].v));
+        const interp = distance0 / (distance0 - distance1);
+        var v_in_interp = vec2MulFloat(&v_in[1].vec.sub(&v_in[0].vec), interp);
+        v_out[num_out].vec.assign(&v_in_interp.add(&v_in[0].vec));
 
-        if (0 < distance_0)
+        if (0 < distance0)
         {
-            v_out[num_out].fp = v_in[0].fp;
-            v_out[num_out].fp.e.in_edge_1 = clip_edge;
-			v_out[num_out].fp.e.in_edge_2 = .none;
+            v_out[num_out].pair = v_in[0].pair;
+            v_out[num_out].pair.edge.in_edge1 = clip_edge;
+	    v_out[num_out].pair.edge.in_edge2 = .none;
         }
         else
         {
-            v_out[num_out].fp = v_in[1].fp;
-            v_out[num_out].fp.e.out_edge_1 = clip_edge;
-            v_out[num_out].fp.e.out_edge_2 = .none;
+            v_out[num_out].pair = v_in[1].pair;
+            v_out[num_out].pair.edge.out_edge1 = clip_edge;
+            v_out[num_out].pair.edge.out_edge2 = .none;
         }
 
         num_out += 1;
@@ -96,64 +98,66 @@ fn clip_segment_to_line(
     return num_out;
 }
 
-fn compute_incident_edge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, rot: *Mat4, normal: *const Vec2) void
+fn computeIncidentEdge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, rot: *Mat4, normal: *const Vec2) void
 {
     var rot_t = rot.transpose();
     var n = rot_t.mulVec2(normal);
-    n = n.neg();
+
     const n_abs = n.abs();
+    n = n.neg();
 
     if (n_abs.y < n_abs.x)
     {
-        if (0 < std.math.sign(n.x))
+        if (0 < sign(n.x))
         {
-            c[0].v.set(h.x, -h.y);
-			c[0].fp.e.in_edge_2 = .edge_3;
-			c[0].fp.e.out_edge_2 = .edge_4;
+            c[0].vec.set(h.x, -h.y);
+	    c[0].pair.edge.in_edge2 = .edge3;
+	    c[0].pair.edge.out_edge2 = .edge4;
 
-            c[1].v.set(h.x, h.y);
-			c[1].fp.e.in_edge_2 = .edge_4;
-			c[1].fp.e.out_edge_2 = .edge_1;
+            c[1].vec.set(h.x, h.y);
+	    c[1].pair.edge.in_edge2 = .edge4;
+	    c[1].pair.edge.out_edge2 = .edge1;
         }
         else
         {
-            c[0].v.set(-h.x, h.y);
-			c[0].fp.e.in_edge_2 = .edge_1;
-			c[0].fp.e.out_edge_2 = .edge_2;
+            c[0].vec.set(-h.x, h.y);
+	    c[0].pair.edge.in_edge2 = .edge1;
+	    c[0].pair.edge.out_edge2 = .edge2;
 
-			c[1].v.set(-h.x, -h.y);
-			c[1].fp.e.in_edge_2 = .edge_2;
-			c[1].fp.e.out_edge_2 = .edge_3;
+	    c[1].vec.set(-h.x, -h.y);
+	    c[1].pair.edge.in_edge2 = .edge2;
+	    c[1].pair.edge.out_edge2 = .edge3;
         }
     }
     else
     {
-        if (0 < std.math.sign(n.y))
+        if (0 < sign(n.y))
         {
-            c[0].v.set(h.x, h.y);
-			c[0].fp.e.in_edge_2 = .edge_4;
-			c[0].fp.e.out_edge_2 = .edge_1;
+            c[0].vec.set(h.x, h.y);
+	    c[0].pair.edge.in_edge2 = .edge4;
+	    c[0].pair.edge.out_edge2 = .edge1;
 
-            c[1].v.set(-h.x, h.y);
-			c[1].fp.e.in_edge_2 = .edge_1;
-			c[1].fp.e.out_edge_2 = .edge_2;
+            c[1].vec.set(-h.x, h.y);
+	    c[1].pair.edge.in_edge2 = .edge1;
+	    c[1].pair.edge.out_edge2 = .edge2;
         }
         else
         {
-            c[0].v.set(-h.x, -h.y);
-			c[0].fp.e.in_edge_2 = .edge_2;
-			c[0].fp.e.out_edge_2 = .edge_3;
+            c[0].vec.set(-h.x, -h.y);
+	    c[0].pair.edge.in_edge2 = .edge2;
+	    c[0].pair.edge.out_edge2 = .edge3;
 
-			c[1].v.set(h.x, -h.y);
-			c[1].fp.e.in_edge_2 = .edge_3;
-			c[1].fp.e.out_edge_2 = .edge_4;
+	    c[1].vec.set(h.x, -h.y);
+	    c[1].pair.edge.in_edge2 = .edge3;
+	    c[1].pair.edge.out_edge2 = .edge4;
         }
     }
 
-    var rot_v = rot.mulVec2(&c[0].v);
-    c[0].v.assign(&rot_v.add(pos));
-    rot_v = rot.mulVec2(&c[1].v);
-    c[1].v.assign(&rot_v.add(pos));
+    var rot_v = rot.mulVec2(&c[0].vec);
+    c[0].vec.assign(&rot_v.add(pos));
+
+    rot_v = rot.mulVec2(&c[1].vec);
+    c[1].vec.assign(&rot_v.add(pos));
 }
 
 pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) usize
@@ -186,21 +190,26 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
     face_a.subAssign(&abs_c.mulVec2(&h_b));
 
     if (0 < face_a.x or face_a.y > 0)
+    {
         return 0;
+    }
 
     var face_b = d_b.abs();
     face_b.subAssign(&abs_c_t.mulVec2(&h_a));
     face_b.subAssign(&h_b);
 
     if (0 < face_b.x or face_b.y > 0)
+    {
         return 0;
+    }
 
     var axis = Axis.face_a_x;
     var separation = face_a.x;
-    var normal = if (0 < d_a.x) rot_a.col1 else rot_a.col1.neg();
 
     const relative_tol = 0.95;
-	const absolute_tol = 0.01;
+    const absolute_tol = 0.01;
+
+    var normal = if (0 < d_a.x) rot_a.col1 else rot_a.col1.neg();
 
     if (face_a.y > relative_tol * separation + absolute_tol * h_a.y)
     {
@@ -209,7 +218,7 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
         normal = if (0 < d_a.y) rot_a.col2 else rot_a.col2.neg();
     }
 
-    if (face_b.x > relative_tol * separation + absolute_tol + h_b.x)
+    if (face_b.x > relative_tol * separation + absolute_tol * h_b.x)
     {
         axis = .face_b_x;
         separation = face_b.x;
@@ -225,110 +234,128 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
 
     var front_normal: Vec2 = undefined;
     var side_normal: Vec2 = undefined;
-
-    var incident_edge: [2]ClipVertex =
-    .{
-        .{ .v = .{}, .fp = no_edges },
-        .{ .v = .{}, .fp = no_edges }
-    };
-
     var front: f32 = undefined;
+
     var neg_side: f32 = undefined;
     var pos_side: f32 = undefined;
+
     var neg_edge: Edge = undefined;
     var pos_edge: Edge = undefined;
+
+    var incident_edge: [2]ClipVertex = .{
+        .{ .vec = .{}, .pair = no_edges },
+        .{ .vec = .{}, .pair = no_edges }
+    };
 
     switch (axis)
     {
         .face_a_x =>
         {
             front_normal = normal;
-            front = dot(&pos_a, &front_normal) + h_a.x;
             side_normal = rot_a.col2;
+            front = dot(&pos_a, &front_normal) + h_a.x;
+
             const side = dot(&pos_a, &side_normal);
             neg_side = -side + h_a.y;
             pos_side = side + h_a.y;
-            neg_edge = .edge_3;
-            pos_edge = .edge_1;
-            compute_incident_edge(&incident_edge, &h_b, &pos_b, &rot_b, &front_normal);
+
+            neg_edge = .edge3;
+            pos_edge = .edge1;
+
+            computeIncidentEdge(&incident_edge, &h_b, &pos_b, &rot_b, &front_normal);
         },
 
         .face_a_y =>
         {
             front_normal = normal;
-            front = dot(&pos_a, &front_normal) + h_a.y;
             side_normal = rot_a.col1;
+            front = dot(&pos_a, &front_normal) + h_a.y;
+
             const side = dot(&pos_a, &side_normal);
             neg_side = -side + h_a.x;
             pos_side = side + h_a.x;
-            neg_edge = .edge_2;
-            pos_edge = .edge_4;
-            compute_incident_edge(&incident_edge, &h_b, &pos_b, &rot_b, &front_normal);
+
+            neg_edge = .edge2;
+            pos_edge = .edge4;
+
+            computeIncidentEdge(&incident_edge, &h_b, &pos_b, &rot_b, &front_normal);
         },
 
         .face_b_x =>
         {
             front_normal = normal.neg();
-            front = dot(&pos_b, &front_normal) + h_b.x;
             side_normal = rot_b.col2;
+            front = dot(&pos_b, &front_normal) + h_b.x;
+
             const side = dot(&pos_b, &side_normal);
             neg_side = -side + h_b.y;
             pos_side = side + h_b.y;
-            neg_edge = .edge_3;
-            pos_edge = .edge_1;
-            compute_incident_edge(&incident_edge, &h_a, &pos_a, &rot_a, &front_normal);
+
+            neg_edge = .edge3;
+            pos_edge = .edge1;
+
+            computeIncidentEdge(&incident_edge, &h_a, &pos_a, &rot_a, &front_normal);
         },
 
         .face_b_y =>
         {
             front_normal = normal.neg();
-            front = dot(&pos_b, &front_normal) + h_b.y;
             side_normal = rot_b.col1;
+            front = dot(&pos_b, &front_normal) + h_b.y;
+
             const side = dot(&pos_b, &side_normal);
             neg_side = -side + h_b.x;
             pos_side = side + h_b.x;
-            neg_edge = .edge_2;
-            pos_edge = .edge_4;
-            compute_incident_edge(&incident_edge, &h_a, &pos_a, &rot_a, &front_normal);
+
+            neg_edge = .edge2;
+            pos_edge = .edge4;
+
+            computeIncidentEdge(&incident_edge, &h_a, &pos_a, &rot_a, &front_normal);
         }
     }
 
-    var clip_points1: [2]ClipVertex =
-    .{
-        .{ .v = .{}, .fp = no_edges },
-        .{ .v = .{}, .fp = no_edges }
+    var clip_points1: [2]ClipVertex = .{
+        .{ .vec = .{}, .pair = no_edges },
+        .{ .vec = .{}, .pair = no_edges }
     };
 
-    var clip_points2: [2]ClipVertex =
-    .{
-        .{ .v = .{}, .fp = no_edges },
-        .{ .v = .{}, .fp = no_edges }
+    var clip_points2: [2]ClipVertex = .{
+        .{ .vec = .{}, .pair = no_edges },
+        .{ .vec = .{}, .pair = no_edges }
     };
 
-    var np = clip_segment_to_line(&clip_points1, &incident_edge, &side_normal.neg(), neg_side, neg_edge);
+    var np = clipSegmentToLine(&clip_points1, &incident_edge, &side_normal.neg(), neg_edge, neg_side);
 
-    if (np < 2) return 0;
+    if (np < 2)
+    {
+        return 0;
+    }
 
-    np = clip_segment_to_line(&clip_points2, &clip_points1, &side_normal, pos_side, pos_edge);
+    np = clipSegmentToLine(&clip_points2, &clip_points1, &side_normal, pos_edge, pos_side);
 
-    if (np < 2) return 0;
+    if (np < 2)
+    {
+        return 0;
+    }
 
     var num_contacts: usize = 0;
 
     for (0..2) |i|
     {
-        const sep = dot(&front_normal, &clip_points2[i].v) - front;
+        const sep = dot(&front_normal, &clip_points2[i].vec) - front;
 
         if (sep <= 0)
         {
+	    contacts[num_contacts].normal = normal;
             contacts[num_contacts].separation = sep;
-			contacts[num_contacts].normal = normal;
 
-            contacts[num_contacts].position = clip_points2[i].v.sub(&vec2MulFloat(&front_normal, sep));
-			contacts[num_contacts].feature = clip_points2[i].fp;
+	    contacts[num_contacts].pair = clip_points2[i].pair;
+            contacts[num_contacts].position = clip_points2[i].vec.sub(&vec2MulFloat(&front_normal, sep));
 
             if (axis == .face_b_x or axis == .face_b_y)
-                flip(&contacts[num_contacts].feature);
+            {
+                flip(&contacts[num_contacts].pair);
+            }
 
             num_contacts += 1;
         }

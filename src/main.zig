@@ -1,92 +1,10 @@
 const std = @import("std");
-const lib = @import("root.zig");
-
-const Demo = struct
-{
-    index: usize = 0,
-
-    num_bodies: usize = 0,
-    num_joints: usize = 0,
-
-    iterations: usize = 10,
-    time_stamp: f32 = 1 / 60,
-
-    bomb: ?*lib.body.Body = undefined,
-    gravity: lib.vec.Vec2 = .{ .x = 0, .y = -10 },
-
-    bodies: std.ArrayList(lib.body.Body) = .empty,
-    joints: std.ArrayList(lib.joint.Joint) = .empty
-};
-
-const DemoFn = *const fn (*lib.world.World, *Demo) void;
-
-fn init_demo(world: *lib.world.World, demo: *Demo, demos: *const [1]DemoFn, index: usize) void
-{
-    world.clear();
-
-    demo.num_bodies = 0;
-    demo.num_joints = 0;
-    demo.bomb = null;
-
-	demo.index = index;
-	demos[index](world, demo);
-}
-
-fn demo1(world: *lib.world.World, demo: *Demo) void
-{
-    var id = world.getBodyId();
-    var ground = lib.body.Body { .id = id };
-    ground.set(&lib.vec.Vec2 { .x = 100, .y = 20 }, std.math.floatMax(f32));
-    ground.position.set(0, ground.width.y * -0.5);
-
-    world.addBody(&ground);
-    demo.num_bodies += 1;
-
-    id = world.getBodyId();
-    var body = lib.body.Body { .id = id };
-    body.set(&lib.vec.Vec2 { .x = 1, .y = 1 }, 200);
-    body.position.set(0, 4);
-
-    world.addBody(&body);
-    demo.num_bodies += 1;
-}
 
 pub fn main(init: std.process.Init) !void
 {
-    const time_step = 0;
-    var demo: Demo = Demo {};
+    var child = try std.process.spawn(init.io, .{
+        .argv = &.{ "zig", "build", "run" }
+    });
 
-    var world = lib.world.World.init(init.gpa, &demo.gravity, demo.iterations);
-
-    const demos = [_]DemoFn { demo1 };
-
-    init_demo(&world, &demo, &demos, 0);
-
-    // while (true)
-    // {
-        world.step(time_step);
-
-		// for (0..num_bodies) |b|
-		// {
-		//     draw_body(bodies + b);
-		// }
-		//
-		// for (0..num_joints) |j|
-		// {
-		//     draw_joint(joints + i);
-		// }
-
-        var iterator = world.arbiters.iterator();
-
-        while (iterator.next()) |arbiter|
-        {
-            for (0..arbiter.value_ptr.*.num_contacts) |c|
-            {
-                const p = arbiter.value_ptr.*.contacts[c].position;
-                std.debug.print("{{ .x = {}, .y = {} }}\n", .{ p.x, p.y });
-            }
-        }
-    // }
-
-    world.clear();
+    _ = try child.wait(init.io);
 }

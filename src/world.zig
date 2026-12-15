@@ -18,9 +18,9 @@ pub const World = struct
     joints: std.ArrayList(Joint) = .empty,
     arbiters: std.AutoHashMap(ArbiterKey, Arbiter),
 
-    pub const accumulate_impulses: bool = true;
-    pub const position_correction: bool = true;
-    pub const warm_starting      : bool = true;
+    pub var accumulate_impulses: bool = true;
+    pub var position_correction: bool = true;
+    pub var warm_starting      : bool = true;
 
     pub fn init(alloc: std.mem.Allocator, gravity: *const Vec2, iterations: usize) @This()
     {
@@ -51,9 +51,9 @@ pub const World = struct
 
     fn broadPhase(this: *World) void
     {
-        for (this.bodies.items) |*bi|
+        for (this.bodies.items, 0..) |*bi, i|
         {
-            for (this.bodies.items) |*bj|
+            for (this.bodies.items[i + 1..]) |*bj|
             {
                 if (bi.*.inv_mass == 0 and bj.*.inv_mass == 0)
                 {
