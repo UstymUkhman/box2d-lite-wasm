@@ -3,14 +3,15 @@ const glad = @import("glad");
 const glfw = @import("glfw");
 const lib = @import("root.zig");
 const imgui = @import("imgui_shim");
-
 const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
-const DemoFn = *const fn (*lib.World) void;
+
 var window: ?*glfw.GLFWwindow = null;
+var world: lib.World = undefined;
+var rand: std.Random = undefined;
+var bomb: ?*lib.Body = null;
 
 var width : c_int = 1280;
 var height: c_int = 720;
-
 var zoom: f32 = 10.0;
 var pan : f32 = 8.0;
 
@@ -21,23 +22,26 @@ const Demo = struct
     gravity: lib.Vec2 = .{ .x = 0, .y = -10 }
 };
 
-fn initDemo(world: *lib.World, demos: *const [1]DemoFn, index: usize) void
+const DemoFn = *const fn () void;
+
+fn initDemo(demos: *const [1]DemoFn, index: usize) void
 {
+    bomb = null;
     world.clear();
-	demos[index](world);
+    demos[index]();
 }
 
-fn demo1(world: *lib.World) void
+fn demo1() void
 {
     var ground = lib.Body { .id = world.getBodyId() };
     ground.set(&lib.Vec2 { .x = 100, .y = 20 }, std.math.floatMax(f32));
     ground.position.set(0, ground.width.y * -0.5);
-    world.addBody(&ground);
+    _ = world.addBody(&ground);
 
     var body = lib.Body { .id = world.getBodyId() };
     body.set(&lib.Vec2 { .x = 1, .y = 1 }, 200);
     body.position.set(0, 4);
-    world.addBody(&body);
+    _ = world.addBody(&body);
 }
 
 fn drawBody(body: *const lib.Body) void
@@ -62,7 +66,7 @@ fn drawBody(body: *const lib.Body) void
         v.*.addAssign(&body.position);
     }
 
-    if (false) // body == bomb
+    if (body == bomb)
     {
         glad.glColor3f(0.4, 0.9, 0.4);
     }
@@ -102,6 +106,22 @@ fn drawJoint(joint: *const lib.Joint) void
     glad.glVertex2f(x2.x, x2.y);
     glad.glVertex2f(p2.x, p2.y);
     glad.glEnd();
+}
+
+fn launchBomb() void
+{
+    if (bomb == null)
+    {
+        var body = lib.Body { .id = world.getBodyId() };
+        body.set(&lib.Vec2 { .x = 1, .y = 1 }, 50);
+        body.friction = 0.2;
+        bomb = world.addBody(&body);
+    }
+
+    bomb.?.position.set(rand.float(f32) * 30 - 15, 15);
+    bomb.?.rotation = rand.float(f32) * 3 - 1.5;
+    bomb.?.velocity = vec2MulFloat(&bomb.?.position, -1.5);
+    bomb.?.angular_velocity = rand.float(f32) * 40 - 20;
 }
 
 fn glfwErrorCallback(code: c_int, description: [*c]const u8) callconv(.c) void
@@ -149,7 +169,7 @@ fn keyboard(_: ?*glfw.GLFWwindow, key: c_int, _: c_int, action: c_int, _: c_int)
 
         glfw.GLFW_KEY_W => lib.World.warm_starting = !lib.World.warm_starting,
 
-        glfw.GLFW_KEY_SPACE => std.debug.print("launchBomb();\n", .{}),
+        glfw.GLFW_KEY_SPACE => launchBomb(),
 
         else => {},
     }
@@ -202,12 +222,19 @@ pub fn main(init: std.process.Init) !void
     defer imgui.uiShutdown();
     reshape(window, width, height);
 
+    var seed_bytes: [8]u8 = undefined;
+    init.io.random(&seed_bytes);
+    const seed = std.mem.readInt(u64, &seed_bytes, .little);
+
+    var prng = std.Random.DefaultPrng.init(seed);
+    rand = prng.random();
+
     var demo: Demo = Demo {};
     const demos = [_]DemoFn { demo1 };
-    var world = lib.World.init(init.gpa, &demo.gravity, demo.iterations);
+    world = lib.World.init(init.gpa, &demo.gravity, demo.iterations);
 
     defer world.clear();
-    initDemo(&world, &demos, 0);
+    initDemo(&demos, 0);
 
     while (glfw.glfwWindowShouldClose(window) == 0)
     {
@@ -237,7 +264,7 @@ pub fn main(init: std.process.Init) !void
 
         world.step(demo.time_step);
 
-        for (world.bodies.items) |*body|
+        for (world.bodies.items) |body|
         {
             drawBody(body);
         }
@@ -266,9 +293,7 @@ pub fn main(init: std.process.Init) !void
 
         glad.glEnd();
         glad.glPointSize(1);
-
         imgui.uiRender();
-
         glfw.glfwPollEvents();
         glfw.glfwSwapBuffers(window);
     }
