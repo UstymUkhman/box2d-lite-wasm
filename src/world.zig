@@ -14,8 +14,9 @@ pub const World = struct
     iterations: usize,
     alloc: std.mem.Allocator,
 
-    bodies: std.ArrayList(Body) = .empty,
+    bodies: std.ArrayList(*Body) = .empty,
     joints: std.ArrayList(Joint) = .empty,
+
     arbiters: std.AutoHashMap(ArbiterKey, Arbiter),
 
     pub var accumulate_impulses: bool = true;
@@ -39,9 +40,13 @@ pub const World = struct
         return id;
     }
 
-    pub fn addBody(this: *World, body: *const Body) void
+    pub fn addBody(this: *World, body: *const Body) *Body
     {
-        this.bodies.append(this.alloc, body.*) catch unreachable;
+        const stored = this.alloc.create(Body) catch unreachable;
+        stored.* = body.*;
+
+        this.bodies.append(this.alloc, stored) catch unreachable;
+        return stored;
     }
 
     pub fn addJoint(this: *World, joint: *const Joint) void
@@ -51,11 +56,11 @@ pub const World = struct
 
     fn broadPhase(this: *World) void
     {
-        for (this.bodies.items, 0..) |*bi, i|
+        for (this.bodies.items, 0..) |bi, i|
         {
-            for (this.bodies.items[i + 1..]) |*bj|
+            for (this.bodies.items[i + 1..]) |bj|
             {
-                if (bi.*.inv_mass == 0 and bj.*.inv_mass == 0)
+                if (bi.inv_mass == 0 and bj.inv_mass == 0)
                 {
                     continue;
                 }
@@ -65,15 +70,13 @@ pub const World = struct
 
                 if (0 < new_arb.num_contacts)
                 {
-                    var iter = this.arbiters.get(key);
-
-                    if (iter == null)
+                    if (this.arbiters.getPtr(key)) |arbiter|
                     {
-                        this.arbiters.put(key, new_arb) catch unreachable;
+                        arbiter.update(&new_arb.contacts, new_arb.num_contacts);
                     }
                     else
                     {
-                        iter.?.update(&new_arb.contacts, new_arb.num_contacts);
+                        this.arbiters.put(key, new_arb) catch unreachable;
                     }
                 }
                 else
@@ -90,7 +93,7 @@ pub const World = struct
 
         this.broadPhase();
 
-        for (this.bodies.items) |*body|
+        for (this.bodies.items) |body|
         {
             if (body.inv_mass == 0)
             {
@@ -128,7 +131,7 @@ pub const World = struct
             }
         }
 
-        for (this.bodies.items) |*body|
+        for (this.bodies.items) |body|
         {
             body.position.addAssign(&vec2MulFloat(&body.velocity, dt));
             body.rotation += body.angular_velocity * dt;
@@ -140,16 +143,18 @@ pub const World = struct
 
     pub fn clear(this: *World) void
     {
+        for (this.bodies.items) |body|
+        {
+            this.alloc.destroy(body);
+        }
+
         this.bodies.clearAndFree(this.alloc);
-        this.bodies.deinit(this.alloc);
-        this.bodies = std.ArrayList(Body).empty;
+        this.bodies = std.ArrayList(*Body).empty;
 
         this.joints.clearAndFree(this.alloc);
-        this.joints.deinit(this.alloc);
         this.joints = std.ArrayList(Joint).empty;
 
         this.arbiters.clearAndFree();
-        this.arbiters.deinit();
         this.arbiters = std.AutoHashMap(ArbiterKey, Arbiter).init(this.alloc);
     }
 };
