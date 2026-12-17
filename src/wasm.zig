@@ -73,19 +73,12 @@ export fn addBody(width: f32, height: f32, mass: f32, x: f32, y: f32, rotation: 
     return 0;
 }
 
-export fn addJoint(body_a: u32, body_b: u32, anchor_x: f32, anchor_y: f32) callconv(.c) u32
+export fn setBodyX(index: u32, x: f32) void
 {
-    if (getWorld()) |w|
+    if (getBody(index)) |body|
     {
-        var joint = lib.Joint {};
-        var anchor = lib.Vec2 { .x = anchor_x, .y = anchor_y };
-        joint.set(w.bodies.items[@intCast(body_a)], w.bodies.items[@intCast(body_b)], &anchor);
-
-        w.addJoint(&joint);
-        return @intCast(w.joints.items.len - 1);
+        body.position.x = x;
     }
-
-    return 0;
 }
 
 export fn getBodyX(index: u32) callconv(.c) f32
@@ -93,14 +86,46 @@ export fn getBodyX(index: u32) callconv(.c) f32
     return if (getBody(index)) |body| body.position.x else 0;
 }
 
+export fn setBodyY(index: u32, y: f32) void
+{
+    if (getBody(index)) |body|
+    {
+        body.position.y = y;
+    }
+}
+
 export fn getBodyY(index: u32) callconv(.c) f32
 {
     return if (getBody(index)) |body| body.position.y else 0;
 }
 
+export fn setBodyRotation(index: u32, rotation: f32) void
+{
+    if (getBody(index)) |body|
+    {
+        body.rotation = rotation;
+    }
+}
+
 export fn getBodyRotation(index: u32) callconv(.c) f32
 {
     return if (getBody(index)) |body| body.rotation else 0;
+}
+
+export fn setBodyVelocity(index: u32, velocity_x: f32, velocity_y: f32) void
+{
+    if (getBody(index)) |body|
+    {
+        body.velocity.set(velocity_x, velocity_y);
+    }
+}
+
+export fn setBodyAngularVelocity(index: u32, angular_velocity: f32) void
+{
+    if (getBody(index)) |body|
+    {
+        body.angular_velocity = angular_velocity;
+    }
 }
 
 export fn getContactX(index: u32) callconv(.c) f32
