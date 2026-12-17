@@ -26,7 +26,6 @@ const DemoFn = *const fn () void;
 
 fn initDemo(demos: *const [1]DemoFn, index: usize) void
 {
-    bomb = null;
     world.clear();
     demos[index]();
 }
@@ -114,7 +113,6 @@ fn launchBomb() void
     {
         var body = lib.Body { .id = world.getBodyId() };
         body.set(&lib.Vec2 { .x = 1, .y = 1 }, 50);
-        body.friction = 0.2;
         bomb = world.addBody(&body);
     }
 
@@ -293,7 +291,9 @@ pub fn main(init: std.process.Init) !void
 
         glad.glEnd();
         glad.glPointSize(1);
+
         imgui.uiRender();
+
         glfw.glfwPollEvents();
         glfw.glfwSwapBuffers(window);
     }

@@ -346,10 +346,10 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
 
         if (sep <= 0)
         {
-	    contacts[num_contacts].normal = normal;
+            contacts[num_contacts].normal = normal;
             contacts[num_contacts].separation = sep;
 
-	    contacts[num_contacts].pair = clip_points2[i].pair;
+            contacts[num_contacts].pair = clip_points2[i].pair;
             contacts[num_contacts].position = clip_points2[i].vec.sub(&vec2MulFloat(&front_normal, sep));
 
             if (axis == .face_b_x or axis == .face_b_y)

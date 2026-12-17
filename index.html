@@ -5,29 +5,124 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Box2D-Lite WASM</title>
+    <title>Demo 1: A Single Box</title>
 
     <meta name="author" content="Ustym Ukhman" />
     <meta name="keywords" content="box2d,lite,wasm" />
     <meta name="description" content="Zig/WASM port of Box2D-Lite" />
 
-    <style type="text/css">body{background-color:#222}</style>
+    <style type="text/css">
+      body {
+        background-color: black;
+        place-content: center;
+        overflow: hidden;
+        height: 100dvh;
+        display: grid;
+        margin: 0px;
+      }
+    </style>
   </head>
 
   <body>
+    <canvas width="1280" height="720"></canvas>
+
     <script type="module">
+      const ctx = document.getElementsByTagName("canvas")[0].getContext("2d");
+      const HEIGHT_OFFSET = ctx.canvas.height / 2 + 320;
+      const HALF_WIDTH = ctx.canvas.width / 2;
+
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#f00";
+      ctx.strokeStyle = "#fff";
+
+      const box = [1, 1, 0, 4, 0];
+      const ground = [100, 20, 0, -10, 0];
+      let Physics, boxId, bombId, lastDelta = 0;
+
+      function mapBody([width, height, x, y, rotation]) {
+        width *= 40;
+        height *= 40;
+
+        x = HALF_WIDTH - width / 2 + x * 40;
+        y = height / -2 - y * 40 + HEIGHT_OFFSET;
+
+        return [width, height, x, y, rotation];
+      }
+
+      function drawPoint([width, height, x, y]) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.translate(x + width / 2, y + height / 2);
+
+        ctx.arc(0, 0, width, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBody([width, height, x, y, rotation]) {
+        ctx.save();
+
+        const hw = width / 2;
+        const hh = height / 2;
+
+        ctx.translate(x + hw, y + hh);
+        ctx.rotate(rotation);
+
+        ctx.strokeRect(-hw, -hh, width, height);
+        ctx.restore();
+      }
+
+      function demo1() {
+        Physics.addBody(
+          ground[0],
+          ground[1],
+          Infinity,
+          ground[2],
+          ground[3],
+          0,
+          0.2
+        );
+
+        boxId = Physics.addBody(
+          box[0],
+          box[1],
+          200,
+          box[2],
+          box[3],
+          0,
+          0.2
+        );
+
+        lastDelta = performance.now();
+        requestAnimationFrame(update);
+      }
+
+      function update(delta = lastDelta) {
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        Physics.step((delta - lastDelta) * 0.001);
+
+        box[2] = Physics.getBodyX(boxId);
+        box[3] = Physics.getBodyY(boxId);
+        box[4] = Physics.getBodyRotation(boxId);
+
+        for (let c = 0; c < 6; ++c) {
+          const x = Physics.getContactX(c);
+          const y = Physics.getContactY(c);
+          (x || y) && drawPoint(mapBody([0.1, 0.1, x, y, 0]));
+        }
+
+        drawBody(mapBody(ground));
+        drawBody(mapBody(box));
+
+        requestAnimationFrame(update);
+        lastDelta = delta;
+      }
+
       WebAssembly.instantiateStreaming(fetch("./zig-out/bin/box2d_lite.wasm")).then(
-        ({ instance: { exports: Box } }) => {
-          Box.init(0, -10, 10);
-          // Box.addBody(100, 20, Infinity, 0, -10, 0, 0.2); // width, height, mass, px, py, r, f
-          // Box.addBody(1, 1, 200, 0, 4, 0, 0.2);           // width, height, mass, px, py, r, f
-
-          Box.step(1 / 60);
-          // Box.getBody(0); // Ground
-          // Box.getBody(1); // Box
-
-          Box.reset();
-          Box.deinit();
+        ({ instance: { exports: Engine } }) => {
+          Engine.init(0, -10, 10);
+          Physics = Engine;
+          demo1();
         }
       );
     </script>
