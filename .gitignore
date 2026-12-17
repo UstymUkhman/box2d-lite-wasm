@@ -1,3 +1,4 @@
-zig-out
 .zig-cache
+zig-out
 imgui.ini
+!zig-out/bin/box2d_lite.wasm
