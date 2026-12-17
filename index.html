@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-US">
   <head>
-    <base href="/" />
+    <base href="./" />
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
@@ -33,7 +33,6 @@
 
       ctx.lineWidth = 1;
       ctx.fillStyle = "#f00";
-      ctx.strokeStyle = "#fff";
 
       const box = [1, 1, 0, 4, 0];
       const ground = [100, 20, 0, -10, 0];
@@ -59,7 +58,7 @@
         ctx.restore();
       }
 
-      function drawBody([width, height, x, y, rotation]) {
+      function drawBody([width, height, x, y, rotation], color = "#cccce5") {
         ctx.save();
 
         const hw = width / 2;
@@ -68,7 +67,9 @@
         ctx.translate(x + hw, y + hh);
         ctx.rotate(rotation);
 
+        ctx.strokeStyle = color;
         ctx.strokeRect(-hw, -hh, width, height);
+
         ctx.restore();
       }
 
@@ -97,6 +98,35 @@
         requestAnimationFrame(update);
       }
 
+      function launchBomb(event) {
+        if (event.keyCode !== 32) return;
+
+        const x = Math.random() * 30 - 15;
+        const r = Math.random() * 3 - 1.5;
+
+        const v = [x * -1.5, -22.5];
+        const a = Math.random() * 40 - 20;
+
+        if (!bombId) {
+          bombId = Physics.addBody(
+            1,
+            1,
+            50,
+            x,
+            15,
+            r,
+            0.2
+          );
+        } else {
+          Physics.setBodyX(bombId, x);
+          Physics.setBodyY(bombId, 15);
+          Physics.setBodyRotation(bombId, r);
+        }
+
+        Physics.setBodyVelocity(bombId, v[0], v[1]);
+        Physics.setBodyAngularVelocity(bombId, a);
+      }
+
       function update(delta = lastDelta) {
         ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         Physics.step((delta - lastDelta) * 0.001);
@@ -105,14 +135,21 @@
         box[3] = Physics.getBodyY(boxId);
         box[4] = Physics.getBodyRotation(boxId);
 
+        drawBody(mapBody(ground));
+        drawBody(mapBody(box));
+
+        if (bombId) {
+          const x = Physics.getBodyX(bombId);
+          const y = Physics.getBodyY(bombId);
+          const r = Physics.getBodyRotation(bombId);
+          drawBody(mapBody([1, 1, x, y, r]), "#66e566");
+        }
+
         for (let c = 0; c < 6; ++c) {
           const x = Physics.getContactX(c);
           const y = Physics.getContactY(c);
           (x || y) && drawPoint(mapBody([0.1, 0.1, x, y, 0]));
         }
-
-        drawBody(mapBody(ground));
-        drawBody(mapBody(box));
 
         requestAnimationFrame(update);
         lastDelta = delta;
@@ -120,6 +157,7 @@
 
       WebAssembly.instantiateStreaming(fetch("./zig-out/bin/box2d_lite.wasm")).then(
         ({ instance: { exports: Engine } }) => {
+          document.addEventListener('keydown', launchBomb, false);
           Engine.init(0, -10, 10);
           Physics = Engine;
           demo1();
