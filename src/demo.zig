@@ -33,17 +33,48 @@ fn initDemo(demos: *const [1]DemoFn, index: usize) void
 fn demo1() void
 {
     var ground = lib.Body { .id = world.getBodyId() };
-    ground.set(&lib.Vec2 { .x = 100, .y = 20 }, std.math.floatMax(f32));
+    ground.setBox(&lib.Vec2 { .x = 100, .y = 20 }, std.math.floatMax(f32));
     ground.position.set(0, ground.width.y * -0.5);
     _ = world.addBody(&ground);
 
     var body = lib.Body { .id = world.getBodyId() };
-    body.set(&lib.Vec2 { .x = 1, .y = 1 }, 200);
+    body.setBox(&lib.Vec2 { .x = 1, .y = 1 }, 200);
     body.position.set(0, 4);
     _ = world.addBody(&body);
 }
 
-fn drawBody(body: *const lib.Body) void
+fn drawCircle(body: *const lib.Body) void
+{
+    const segments: usize = 24;
+    const step = std.math.tau / @as(f32, @floatFromInt(segments));
+
+    glad.glColor3f(0.4, 0.9, 0.4);
+    glad.glBegin(@intCast(glad.GL_LINE_LOOP));
+
+    for (0..segments) |s|
+    {
+        const angle = @as(f32, @floatFromInt(s)) * step;
+
+        glad.glVertex2f(
+            @cos(angle) * body.radius + body.position.x,
+            @sin(angle) * body.radius + body.position.y
+        );
+    }
+
+    glad.glEnd();
+
+    var r = lib.Mat4 {};
+    r.fromAng(body.rotation);
+    const dir = r.mulVec2(&lib.Vec2 { .x = 0, .y = body.radius });
+
+    glad.glColor3f(0.4, 0.9, 0.4);
+    glad.glBegin(@intCast(glad.GL_LINES));
+    glad.glVertex2f(body.position.x, body.position.y);
+    glad.glVertex2f(body.position.x + dir.x, body.position.y + dir.y);
+    glad.glEnd();
+}
+
+fn drawBox(body: *const lib.Body) void
 {
     var r = lib.Mat4 {};
     r.fromAng(body.rotation);
@@ -65,15 +96,7 @@ fn drawBody(body: *const lib.Body) void
         v.*.addAssign(&body.position);
     }
 
-    if (body == bomb)
-    {
-        glad.glColor3f(0.4, 0.9, 0.4);
-    }
-    else
-    {
-        glad.glColor3f(0.8, 0.8, 0.9);
-    }
-
+    glad.glColor3f(0.8, 0.8, 0.9);
     glad.glBegin(@intCast(glad.GL_LINE_LOOP));
 
     for (vert) |v|
@@ -112,7 +135,7 @@ fn launchBomb() void
     if (bomb == null)
     {
         var body = lib.Body { .id = world.getBodyId() };
-        body.set(&lib.Vec2 { .x = 1, .y = 1 }, 50);
+        body.setCircle(0.5, 50);
         bomb = world.addBody(&body);
     }
 
@@ -264,7 +287,14 @@ pub fn main(init: std.process.Init) !void
 
         for (world.bodies.items) |body|
         {
-            drawBody(body);
+            if (body.shape == .circle)
+            {
+                drawCircle(body);
+            }
+            else
+            {
+                drawBox(body);
+            }
         }
 
         for (world.joints.items) |*joint|

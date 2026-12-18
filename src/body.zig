@@ -1,9 +1,17 @@
 const std = @import("std");
 const Vec2 = @import("vec2.zig").Vec2;
 
+pub const Shape = enum(u8)
+{
+    box,
+    circle
+};
+
 pub const Body = struct
 {
     id: u64,
+    radius: f32 = 0,
+    shape: Shape = .box,
 
     inv_i: f32 = 0,
     i: f32 = std.math.floatMax(f32),
@@ -23,12 +31,10 @@ pub const Body = struct
     angular_velocity: f32 = 0,
     velocity: Vec2 = Vec2 { .x = 0, .y = 0 },
 
-    pub fn set(this: *Body, width: *const Vec2, mass: f32) void
+    fn set(this: *Body, mass: f32, i: f32) void
     {
         this.mass = mass;
-
         this.friction = 0.2;
-        this.width.assign(width);
 
         this.torque = 0;
         this.force.set(0, 0);
@@ -41,7 +47,7 @@ pub const Body = struct
 
         if (mass < std.math.floatMax(f32))
         {
-            this.i = mass * (width.x * width.x + width.y * width.y) / 12;
+            this.i = i;
             this.inv_i = 1 / this.i;
             this.inv_mass = 1 / mass;
         }
@@ -51,6 +57,20 @@ pub const Body = struct
             this.inv_i = 0;
             this.inv_mass = 0;
         }
+    }
+
+    pub fn setBox(this: *Body, width: *const Vec2, mass: f32) void
+    {
+        this.shape = .box;
+        this.width.assign(width);
+        this.set(mass, mass * (width.x * width.x + width.y * width.y) / 12);
+    }
+
+    pub fn setCircle(this: *Body, radius: f32, mass: f32) void
+    {
+        this.shape = .circle;
+        this.radius = radius;
+        this.set(mass, mass * radius * radius * 0.5);
     }
 
     pub fn addForce(this: *Body, force: *const Vec2) void

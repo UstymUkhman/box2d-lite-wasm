@@ -7,6 +7,7 @@ const Body = @import("body.zig").Body;
 const dot = @import("vec2.zig").dot;
 const swap = @import("std").mem.swap;
 const sign = @import("std").math.sign;
+const clamp = @import("std").math.clamp;
 const vec2MulFloat = @import("vec2.zig").vec2MulFloat;
 
 const Axis = enum
@@ -83,7 +84,7 @@ fn clipSegmentToLine(
         {
             v_out[num_out].pair = v_in[0].pair;
             v_out[num_out].pair.edge.in_edge1 = clip_edge;
-	    v_out[num_out].pair.edge.in_edge2 = .none;
+	        v_out[num_out].pair.edge.in_edge2 = .none;
         }
         else
         {
@@ -111,22 +112,22 @@ fn computeIncidentEdge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, rot:
         if (0 < sign(n.x))
         {
             c[0].vec.set(h.x, -h.y);
-	    c[0].pair.edge.in_edge2 = .edge3;
-	    c[0].pair.edge.out_edge2 = .edge4;
+            c[0].pair.edge.in_edge2 = .edge3;
+            c[0].pair.edge.out_edge2 = .edge4;
 
             c[1].vec.set(h.x, h.y);
-	    c[1].pair.edge.in_edge2 = .edge4;
-	    c[1].pair.edge.out_edge2 = .edge1;
+            c[1].pair.edge.in_edge2 = .edge4;
+            c[1].pair.edge.out_edge2 = .edge1;
         }
         else
         {
             c[0].vec.set(-h.x, h.y);
-	    c[0].pair.edge.in_edge2 = .edge1;
-	    c[0].pair.edge.out_edge2 = .edge2;
+            c[0].pair.edge.in_edge2 = .edge1;
+            c[0].pair.edge.out_edge2 = .edge2;
 
-	    c[1].vec.set(-h.x, -h.y);
-	    c[1].pair.edge.in_edge2 = .edge2;
-	    c[1].pair.edge.out_edge2 = .edge3;
+            c[1].vec.set(-h.x, -h.y);
+            c[1].pair.edge.in_edge2 = .edge2;
+            c[1].pair.edge.out_edge2 = .edge3;
         }
     }
     else
@@ -134,22 +135,22 @@ fn computeIncidentEdge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, rot:
         if (0 < sign(n.y))
         {
             c[0].vec.set(h.x, h.y);
-	    c[0].pair.edge.in_edge2 = .edge4;
-	    c[0].pair.edge.out_edge2 = .edge1;
+            c[0].pair.edge.in_edge2 = .edge4;
+            c[0].pair.edge.out_edge2 = .edge1;
 
             c[1].vec.set(-h.x, h.y);
-	    c[1].pair.edge.in_edge2 = .edge1;
-	    c[1].pair.edge.out_edge2 = .edge2;
+            c[1].pair.edge.in_edge2 = .edge1;
+            c[1].pair.edge.out_edge2 = .edge2;
         }
         else
         {
             c[0].vec.set(-h.x, -h.y);
-	    c[0].pair.edge.in_edge2 = .edge2;
-	    c[0].pair.edge.out_edge2 = .edge3;
+            c[0].pair.edge.in_edge2 = .edge2;
+            c[0].pair.edge.out_edge2 = .edge3;
 
-	    c[1].vec.set(h.x, -h.y);
-	    c[1].pair.edge.in_edge2 = .edge3;
-	    c[1].pair.edge.out_edge2 = .edge4;
+            c[1].vec.set(h.x, -h.y);
+            c[1].pair.edge.in_edge2 = .edge3;
+            c[1].pair.edge.out_edge2 = .edge4;
         }
     }
 
@@ -160,7 +161,105 @@ fn computeIncidentEdge(c: *[2]ClipVertex, h: *const Vec2, pos: *const Vec2, rot:
     c[1].vec.assign(&rot_v.add(pos));
 }
 
-pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) usize
+fn collideCircles(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) usize
+{
+    var pos_b = body_b.position;
+    const radius = body_a.radius + body_b.radius;
+
+    const dp = pos_b.sub(&body_a.position);
+    const dist_sq = dot(&dp, &dp);
+
+    if (radius * radius < dist_sq)
+    {
+        return 0;
+    }
+
+    var dist: f32 = 0;
+    var normal = Vec2 { .x = 1, .y = 0 };
+
+    if (1e-12 < dist_sq)
+    {
+        dist = @sqrt(dist_sq);
+        normal = vec2MulFloat(&dp, 1 / dist);
+    }
+
+    const separation = dist - radius;
+    const offset = body_a.radius + separation * 0.5;
+
+    contacts[0].pair = no_edges;
+    contacts[0].normal = normal;
+    contacts[0].separation = separation;
+    contacts[0].position = Vec2 {
+        .x = body_a.position.x + normal.x * offset,
+        .y = body_a.position.y + normal.y * offset
+    };
+
+    return 1;
+}
+
+fn collideBoxCircle(contacts: [*]Contact, box: *const Body, circle: *const Body) usize
+{
+    var rot = Mat4 {};
+    rot.fromAng(box.rotation);
+    var rot_t = rot.transpose();
+
+    var circle_pos = circle.position;
+    const h = vec2MulFloat(&box.width, 0.5);
+    var c = rot_t.mulVec2(&circle_pos.sub(&box.position));
+    const local = Vec2 { .x = clamp(c.x, -h.x, h.x), .y = clamp(c.y, -h.y, h.y) };
+
+    var separation: f32 = undefined;
+    var local_normal = c.sub(&local);
+    var local_contact: Vec2 = undefined;
+    const dist_sq = dot(&local_normal, &local_normal);
+
+    if (0 < dist_sq)
+    {
+        const dist = @sqrt(dist_sq);
+
+        if (circle.radius < dist)
+        {
+            return 0;
+        }
+
+        local_normal = vec2MulFloat(&local_normal, 1 / dist);
+        separation = dist - circle.radius;
+        local_contact = local;
+    }
+    else
+    {
+        const dx = h.x - @abs(c.x);
+        const dy = h.y - @abs(c.y);
+
+        if (dx < dy)
+        {
+            const s: f32 = sign(c.x);
+            separation = -(dx + circle.radius);
+            local_normal = Vec2 { .x = s, .y = 0 };
+            local_contact = Vec2 { .x = h.x * s, .y = c.y };
+        }
+        else
+        {
+            const s: f32 = sign(c.y);
+            separation = -(dy + circle.radius);
+            local_normal = Vec2 { .x = 0, .y = s };
+            local_contact = Vec2 { .x = c.x, .y = h.y * s };
+        }
+    }
+
+    var box_pos = box.position;
+    const normal = rot.mulVec2(&local_normal);
+    const contact = rot.mulVec2(&local_contact);
+
+    contacts[0].pair = no_edges;
+    contacts[0].normal = normal;
+    contacts[0].separation = separation;
+    contacts[0].position = box_pos.add(&contact);
+
+    return 1;
+}
+
+fn collideBoxes(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) usize
 {
     const h_a = vec2MulFloat(&body_a.width, 0.5);
     const h_b = vec2MulFloat(&body_b.width, 0.5);
@@ -348,7 +447,6 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
         {
             contacts[num_contacts].normal = normal;
             contacts[num_contacts].separation = sep;
-
             contacts[num_contacts].pair = clip_points2[i].pair;
             contacts[num_contacts].position = clip_points2[i].vec.sub(&vec2MulFloat(&front_normal, sep));
 
@@ -362,4 +460,31 @@ pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) u
     }
 
     return num_contacts;
+}
+
+pub fn collide(contacts: [*]Contact, body_a: *const Body, body_b: *const Body) usize
+{
+    if (body_a.shape == .box)
+    {
+        if (body_b.shape == .box)
+        {
+            return collideBoxes(contacts, body_a, body_b);
+        }
+
+        return collideBoxCircle(contacts, body_a, body_b);
+    }
+
+    if (body_b.shape == .box)
+    {
+        const num_contacts = collideBoxCircle(contacts, body_b, body_a);
+
+        if (0 < num_contacts)
+        {
+            contacts[0].normal = contacts[0].normal.neg();
+        }
+
+        return num_contacts;
+    }
+
+    return collideCircles(contacts, body_a, body_b);
 }
