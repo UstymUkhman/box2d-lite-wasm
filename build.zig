@@ -172,7 +172,8 @@ fn buildWasm(b: *std.Build, optimize: std.builtin.Optimize) *std.Build.Step.Comp
     module.export_symbol_names = &[_][]const u8{
         "init",
         "step",
-        "addBody",
+        "addBox",
+        "addCircle",
         "setBodyX",
         "getBodyX",
         "setBodyY",

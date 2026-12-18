@@ -55,12 +55,30 @@ export fn init(gravity_x: f32, gravity_y: f32, iterations: u32) callconv(.c) voi
     world = lib.World.init(std.heap.wasm_allocator, &gravity, @intCast(iterations));
 }
 
-export fn addBody(width: f32, height: f32, mass: f32, x: f32, y: f32, rotation: f32, friction: f32) callconv(.c) u32
+export fn addBox(width: f32, height: f32, mass: f32, x: f32, y: f32, rotation: f32, friction: f32) callconv(.c) u32
 {
     if (getWorld()) |w|
     {
         var body = lib.Body { .id = w.getBodyId() };
-        body.set(&lib.Vec2 { .x = width, .y = height }, mass);
+        body.setBox(&lib.Vec2 { .x = width, .y = height }, mass);
+
+        body.position.set(x, y);
+        body.rotation = rotation;
+        body.friction = friction;
+
+        _ = w.addBody(&body);
+        return @intCast(w.bodies.items.len - 1);
+    }
+
+    return 0;
+}
+
+export fn addCircle(radius: f32, mass: f32, x: f32, y: f32, rotation: f32, friction: f32) callconv(.c) u32
+{
+    if (getWorld()) |w|
+    {
+        var body = lib.Body { .id = w.getBodyId() };
+        body.setCircle(radius, mass);
 
         body.position.set(x, y);
         body.rotation = rotation;
