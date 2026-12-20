@@ -1,11 +1,7 @@
 const std = @import("std");
 const Vec2 = @import("vec2.zig").Vec2;
 
-pub const Shape = enum(u8)
-{
-    box,
-    circle
-};
+pub const Shape = enum(u8) { box, circle };
 
 pub const Body = struct
 {
@@ -70,11 +66,25 @@ pub const Body = struct
     {
         this.shape = .circle;
         this.radius = radius;
-        this.set(mass, mass * radius * radius * 0.5);
+
+        const i = if (mass < std.math.floatMax(f32))
+            mass * radius * radius * 0.5
+        else
+            0;
+
+        this.set(mass, i);
     }
 
     pub fn addForce(this: *Body, force: *const Vec2) void
     {
         this.force.addAssign(force);
+    }
+
+    pub fn getRadius(this: *Body) f32
+    {
+        return if (this.shape == .box)
+            @sqrt(this.width.x * this.width.x + this.width.y * this.width.y) * 0.5
+        else
+            this.radius;
     }
 };

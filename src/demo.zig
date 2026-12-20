@@ -26,6 +26,7 @@ const DemoFn = *const fn () void;
 
 fn initDemo(demos: *const [1]DemoFn, index: usize) void
 {
+    bomb = null;
     world.clear();
     demos[index]();
 }
@@ -67,7 +68,6 @@ fn drawCircle(body: *const lib.Body) void
     r.fromAng(body.rotation);
     const dir = r.mulVec2(&lib.Vec2 { .x = 0, .y = body.radius });
 
-    glad.glColor3f(0.4, 0.9, 0.4);
     glad.glBegin(@intCast(glad.GL_LINES));
     glad.glVertex2f(body.position.x, body.position.y);
     glad.glVertex2f(body.position.x + dir.x, body.position.y + dir.y);

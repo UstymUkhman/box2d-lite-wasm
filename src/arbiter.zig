@@ -35,10 +35,10 @@ pub const Contact = struct
     tangent_impulse: f32 = 0,
     normal_bias_impulse: f32 = 0,
 
-    pair: FeaturePair = undefined,
-
     r1: Vec2 = Vec2 { .x = 0, .y = 0 },
     r2: Vec2 = Vec2 { .x = 0, .y = 0 },
+
+    pair: FeaturePair = .{ .value = 0 },
 
     normal: Vec2 = Vec2 { .x = 0, .y = 0 },
     position: Vec2 = Vec2 { .x = 0, .y = 0 }
@@ -78,7 +78,7 @@ pub const Arbiter = struct
     body1: *Body = undefined,
     body2: *Body = undefined,
 
-    contacts: [MAX_POINTS]Contact = undefined,
+    contacts: [MAX_POINTS]Contact = .{ .{}, .{} },
 
     pub fn init(body1: *Body, body2: *Body) @This()
     {

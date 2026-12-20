@@ -2,7 +2,9 @@ const std = @import("std");
 const lib = @import("root.zig");
 const Contact = @import("arbiter.zig").Contact;
 
+var contacts: std.ArrayList(Contact) = .empty;
 var world: ?lib.World = null;
+var dirty_contacts = false;
 
 fn getWorld() ?*lib.World
 {
@@ -24,25 +26,41 @@ fn getBody(index: u32) ?*lib.Body
     return null;
 }
 
+fn refreshContacts(w: *lib.World) void
+{
+    if (!dirty_contacts)
+    {
+        return;
+    }
+
+    contacts.clearRetainingCapacity();
+    var iterator = w.arbiters.iterator();
+
+    while (iterator.next()) |entry|
+    {
+        const arbiter = entry.value_ptr;
+
+        contacts.appendSlice(
+            std.heap.wasm_allocator,
+            arbiter.contacts[0..arbiter.num_contacts]
+        ) catch unreachable;
+    }
+
+    dirty_contacts = false;
+}
+
 fn getContact(index: u32) ?Contact
 {
     if (getWorld()) |w|
     {
-        var contact: usize = 0;
-        var iterator = w.arbiters.iterator();
+        refreshContacts(w);
+    }
 
-        while (iterator.next()) |entry|
-        {
-            const arbiter = entry.value_ptr;
-            const end = contact + arbiter.num_contacts;
+    const i: usize = @intCast(index);
 
-            if (index < end)
-            {
-                return arbiter.contacts[index - contact];
-            }
-
-            contact = end;
-        }
+    if (i < contacts.items.len)
+    {
+        return contacts.items[i];
     }
 
     return null;
@@ -51,6 +69,7 @@ fn getContact(index: u32) ?Contact
 export fn init(gravity_x: f32, gravity_y: f32, iterations: u32) callconv(.c) void
 {
     deinit();
+    dirty_contacts = false;
     const gravity = lib.Vec2 { .x = gravity_x, .y = gravity_y };
     world = lib.World.init(std.heap.wasm_allocator, &gravity, @intCast(iterations));
 }
@@ -161,11 +180,15 @@ export fn step(dt: f32) callconv(.c) void
     if (getWorld()) |w|
     {
         w.step(dt);
+        dirty_contacts = true;
     }
 }
 
 export fn reset() callconv(.c) void
 {
+    contacts.clearRetainingCapacity();
+    dirty_contacts = false;
+
     if (getWorld()) |w|
     {
         w.clear();
@@ -175,6 +198,10 @@ export fn reset() callconv(.c) void
 
 export fn deinit() callconv(.c) void
 {
+    contacts.clearAndFree(std.heap.wasm_allocator);
+    dirty_contacts = false;
+    contacts = .empty;
+
     if (getWorld()) |w|
     {
         w.clear();

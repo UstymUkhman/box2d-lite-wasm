@@ -27,8 +27,8 @@
         font: 12px monospace;
         border-radius: 8px;
         position: absolute;
+        padding: 4px 6px;
         color: #e69999;
-        padding: 4px;
       }
     </style>
   </head>
@@ -39,30 +39,34 @@
 
     <script type="module">
       const ctx = document.getElementsByTagName("canvas")[0].getContext("2d");
-      const HEIGHT_OFFSET = ctx.canvas.height / 2 + 320;
-      let Physics, boxId, bombId, lastDelta = 0;
+      const HALF_HEIGHT = ctx.canvas.height / 2;
       const HALF_WIDTH = ctx.canvas.width / 2;
+
+      const SCALE = HALF_HEIGHT / 10;
+      let Physics, boxId, bombId, lastDelta = 0;
+      const HEIGHT_OFFSET = HALF_HEIGHT + SCALE * 8;
+      const MAX_CONTACTS = 3 /* bodies */ * 2 /* contacts per body */;
 
       const bomb = [0.5, 0, 15, Math.PI / 2];
       const ground = [100, 20, 0, -10, 0];
-      const point = [0.025, 0, 0, 0];
+      const point = [0.05, 0, 0, 0];
       const box = [1, 1, 0, 4, 0];
 
       function mapBox([width, height, x, y, rotation]) {
-        width *= 40;
-        height *= 40;
+        width *= SCALE;
+        height *= SCALE;
 
-        x = HALF_WIDTH - width / 2 + x * 40;
-        y = height / -2 - y * 40 + HEIGHT_OFFSET;
+        x = HALF_WIDTH - width / 2 + x * SCALE;
+        y = height / -2 - y * SCALE + HEIGHT_OFFSET;
 
         return [width, height, x, y, rotation];
       }
 
       function mapCircle([radius, x, y, rotation]) {
-        radius *= 40;
+        radius *= SCALE;
 
-        x = HALF_WIDTH - radius / 2 + x * 40;
-        y = radius / -2 - y * 40 + HEIGHT_OFFSET;
+        x = HALF_WIDTH - radius / 2 + x * SCALE;
+        y = radius / -2 - y * SCALE + HEIGHT_OFFSET;
 
         return [radius, x, y, rotation];
       }
@@ -74,7 +78,7 @@
         const hh = height / 2;
 
         ctx.translate(x + hw, y + hh);
-        ctx.rotate(rotation);
+        ctx.rotate(-rotation);
 
         ctx.lineWidth = 1;
         ctx.strokeStyle = "#cccce5";
@@ -173,8 +177,8 @@
       }
 
       function update(delta = lastDelta) {
+        Physics.step(Math.min((delta - lastDelta) * 0.001, 0.05));
         ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-        Physics.step((delta - lastDelta) * 0.001);
 
         box[2] = Physics.getBodyX(boxId);
         box[3] = Physics.getBodyY(boxId);
@@ -190,12 +194,13 @@
           drawCircle(mapCircle(bomb));
         }
 
-        for (let c = 0; c < 6; ++c) {
+        for (let c = 0; c < MAX_CONTACTS; ++c) {
           point[1] = Physics.getContactX(c);
           point[2] = Physics.getContactY(c);
 
-          if (point[1] || point[2])
+          if (point[1] || point[2]) {
             drawPoint(mapCircle(point));
+          }
         }
 
         requestAnimationFrame(update);

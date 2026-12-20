@@ -65,8 +65,18 @@ pub const World = struct
                     continue;
                 }
 
-                var new_arb = Arbiter.init(bi, bj);
+                const r = bi.getRadius() + bj.getRadius();
+                const dx = bj.position.x - bi.position.x;
+                const dy = bj.position.y - bi.position.y;
                 const key = ArbiterKey.init(bi, bj);
+
+                if (r * r < dx * dx + dy * dy)
+                {
+                    _ = this.arbiters.remove(key);
+                    continue;
+                }
+
+                var new_arb = Arbiter.init(bi, bj);
 
                 if (0 < new_arb.num_contacts)
                 {

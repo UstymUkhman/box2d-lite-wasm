@@ -233,15 +233,15 @@ fn collideBoxCircle(contacts: [*]Contact, box: *const Body, circle: *const Body)
 
         if (dx < dy)
         {
-            const s: f32 = sign(c.x);
             separation = -(dx + circle.radius);
+            const s: f32 = if (c.x < 0) -1 else 1;
             local_normal = Vec2 { .x = s, .y = 0 };
             local_contact = Vec2 { .x = h.x * s, .y = c.y };
         }
         else
         {
-            const s: f32 = sign(c.y);
             separation = -(dy + circle.radius);
+            const s: f32 = if (c.y < 0) -1 else 1;
             local_normal = Vec2 { .x = 0, .y = s };
             local_contact = Vec2 { .x = c.x, .y = h.y * s };
         }
